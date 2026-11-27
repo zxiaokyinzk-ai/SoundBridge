@@ -63,8 +63,15 @@
                     <Button Grid.Column="2" x:Name="ConnectGameButton" Click="ConnectGameMic_Click" Style="{StaticResource PrimaryButton}" MinWidth="118" Height="34" Padding="12,3" VerticalAlignment="Bottom"
                             ToolTip="把所选声音发送到虚拟话筒并临时设为默认录音和通信设备，再次点击还原。">接入游戏麦</Button>
                 </Grid>
-                <TextBlock Grid.Row="2" Text="连接时将虚拟线设为默认话筒，两端音量临时调至 100%。系统播放若正走虚拟线，会切到监听设备。断开后还原。"
+                <StackPanel Grid.Row="2">
+                    <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                        <TextBlock Text="发给队友的音乐音量" Style="{StaticResource SmallLabel}" Margin="0,0,12,0"/>
+                        <Slider x:Name="MusicSendVolume" Width="120" Value="25" ValueChanged="MusicSendVolume_Changed"/>
+                        <TextBlock Text="人声与音乐同时输出，游戏扬声器选择耳机" Style="{StaticResource SmallLabel}" Margin="12,0,0,0"/>
+                    </StackPanel>
+                <TextBlock Text="连接时将虚拟线设为默认话筒，两端音量临时调至 100%。队友语音的默认播放切到监听设备。系统播放若正走虚拟线，也切到监听设备。断开后还原。"
                            ToolTip="调整的是 CABLE Input 和 CABLE Output 的设备音量。游戏麦和耳返可分别开关。" Style="{StaticResource SmallLabel}" Margin="0,7,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
                 <Grid Grid.Row="3" Margin="0,10,0,0">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="88"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <TextBlock Text="监听设备" Style="{StaticResource SmallLabel}" Margin="0,0,8,0"/>

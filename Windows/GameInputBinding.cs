@@ -42,7 +42,7 @@ internal static class GameInputBinding
             Plan(DataFlow.Capture, role, current.ID, cable.ID);
             if (playback == null) continue;
             using var output = devices.GetDefaultAudioEndpoint(DataFlow.Render, role);
-            if (IsCablePlayback(output)) Plan(DataFlow.Render, role, output.ID, playback.ID);
+            if (role == Role.Communications || IsCablePlayback(output)) Plan(DataFlow.Render, role, output.ID, playback.ID);
         }
         if (cableIn != null)
         {

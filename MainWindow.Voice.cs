@@ -14,6 +14,10 @@ public partial class MainWindow
     private bool _inputBound;
     private int _meterTick;
     private string _otherCableApps = "";
+    private string? _sendMusicId;
+    private string? _sendMicId;
+    private string? _sendCableId;
+    private float _previousMusicRouteGain = 1f;
 
     private void CheckOtherCableSources(IEnumerable<AudioApplicationInfo> apps)
     {
@@ -80,6 +84,21 @@ public partial class MainWindow
             && d.Name.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase));
         if (cable == null || input == null) throw new InvalidOperationException("未找到配对的 CABLE Input 和 CABLE Output，请检查 VB-CABLE。");
         var mic = (VoiceMicPicker.SelectedItem as MicChoice)?.Row;
+        if (source.App?.ProcessName.Contains("DeltaForce", StringComparison.OrdinalIgnoreCase) == true)
+            throw new InvalidOperationException("请选择音乐播放器作为分享来源。三角洲包含队友语音，应输出到耳机。");
+        using (var enumerator = new NAudio.CoreAudioApi.MMDeviceEnumerator())
+        {
+            using var output = enumerator.GetDevice(monitor.Id);
+            if (output.AudioEndpointVolume.Mute || output.AudioEndpointVolume.MasterVolumeLevelScalar < .001f)
+                throw new InvalidOperationException("监听设备在 Windows 中已静音或音量为零，请先恢复耳机音量。");
+            if (mic != null)
+            {
+                using var physicalMic = enumerator.GetDevice(mic.DeviceId!);
+                if (mic.Muted || mic.Gain == 0 || physicalMic.AudioEndpointVolume.Mute ||
+                    physicalMic.AudioEndpointVolume.MasterVolumeLevelScalar < .001f)
+                    throw new InvalidOperationException("实体麦克风已静音或音量为零，请先恢复麦克风音量。");
+            }
+        }
         if (source.Muted || source.Gain == 0 || _vm.Outputs.First(p => p.Id == cable.Id).Gain == 0)
             throw new InvalidOperationException("声音来源或游戏麦转发音量为零，请在路由表取消静音或提高音量。");
 
@@ -87,12 +106,24 @@ public partial class MainWindow
         {
             var targets = Selected(source).Where(p => !_devices.Any(d => d.Id == p.Id && d.IsMultichannelCable))
                 .Select(p => p.Id).Append(monitor.Id).Append(cable.Id).ToArray();
+            _sendMusicId = source.Id;
+            _sendMicId = mic?.Id;
+            _sendCableId = cable.Id;
+            _previousMusicRouteGain = _router.Engine.GetRouteGain(source.Id, cable.Id);
+            if (mic != null)
+            {
+                await AddGameRouteAsync(mic, Selected(mic).Select(p => p.Id).Append(cable.Id));
+                for (int attempt = 0; attempt < 20 && !_router.Engine.ReceivedFrames(mic.Id); attempt++)
+                    await Task.Delay(50);
+                if (!_router.Engine.ReceivedFrames(mic.Id))
+                    throw new InvalidOperationException("实体麦克风尚未返回音频，请检查设备和麦克风权限。");
+            }
+            await AddGameRouteAsync(source, targets);
+            _cableMeter = await Task.Run(() => CableSignalMonitor.OpenAsync(input.Id));
             await Task.Run(() => GameInputBinding.Enable(input.Id, monitor.Id, cable.Id));
             _inputBound = true;
-            await AddGameRouteAsync(source, targets);
-            if (mic != null) await AddGameRouteAsync(mic, Selected(mic).Select(p => p.Id).Append(cable.Id));
-            _cableMeter = await Task.Run(() => CableSignalMonitor.OpenAsync(input.Id));
-            _vm.StatusText = $"正在发送 {source.Name}。游戏话筒选 CABLE Output；已打开的语音可能需要重新接通。";
+            _vm.StatusText = mic == null ? $"仅发送 {source.Name}，选择实体麦可一起发送人声。" :
+                $"音乐与 {mic.Name} 已混合。游戏输入选 CABLE Output，游戏扬声器选 {monitor.Name}。";
         }
         catch
         {
@@ -122,6 +153,11 @@ public partial class MainWindow
             catch (Exception ex) { restoreError = ex; }
         }
         _inputBound = false;
+        if (_sendMusicId != null && _sendCableId != null)
+            _router.Engine.SetRouteGain(_sendMusicId, _sendCableId, _previousMusicRouteGain);
+        _sendMusicId = null;
+        _sendMicId = null;
+        _sendCableId = null;
         if (_cableMeter != null) { await _cableMeter.DisposeAsync(); _cableMeter = null; }
         foreach (var change in _quickRoutes.ToArray())
         {
@@ -178,8 +214,15 @@ public partial class MainWindow
 
     private void ApplyMonitorVolume(SourceVm row)
     {
+        if (row.Id == _sendMusicId && _sendCableId != null)
+            _router.Engine.SetRouteGain(row.Id, _sendCableId, (float)MusicSendVolume.Value / 100);
         if (row.Kind == SourceKind.Microphone && VoiceMicPicker.SelectedItem is MicChoice choice && choice.Row == row
             && MonitorDevicePicker.SelectedItem is AudioDeviceInfo monitor)
             _router.Engine.SetRouteGain(row.Id, monitor.Id, (float)MonitorVolume.Value / 100);
+    }
+    private void MusicSendVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_sendMusicId != null && _sendCableId != null)
+            _router.Engine.SetRouteGain(_sendMusicId, _sendCableId, (float)e.NewValue / 100);
     }
 }

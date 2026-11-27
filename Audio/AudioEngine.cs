@@ -161,6 +161,10 @@ public sealed class AudioEngine : IAsyncDisposable
 
     public void SetSourceGain(string id, float gain) { ValidateGain(gain); if (_sources.TryGetValue(id, out var s)) Volatile.Write(ref s.Controls.Gain, gain); }
     public void SetSourceMuted(string id, bool muted) { if (_sources.TryGetValue(id, out var s)) Volatile.Write(ref s.Controls.Muted, muted); }
+    public float GetRouteGain(string sourceId, string outputId) =>
+        _sources.TryGetValue(sourceId, out var source) && source.Branches.TryGetValue(outputId, out var branch)
+            ? Volatile.Read(ref branch.Gain) : 1f;
+
     public void SetRouteGain(string sourceId, string outputId, float gain)
     {
         ValidateGain(gain);
@@ -314,7 +318,7 @@ public sealed class AudioEngine : IAsyncDisposable
                     using (var enumerator = new MMDeviceEnumerator()) _device = enumerator.GetDevice(config.DeviceId);
                     if (_device.DataFlow != DataFlow.Capture || _device.State != DeviceState.Active)
                         throw new InvalidOperationException($"麦克风 {config.Name} 不可用。");
-                    _recorder = new WasapiRecorderBuilder().WithDevice(_device)
+                    _recorder = new WasapiRecorderBuilder().WithDevice(_device).WithSharedMode()
                         .WithFormat(WaveFormat.CreateIeeeFloatWaveFormat(48_000, 2))
                         .WithBufferLength(20).WithMmcssThreadPriority().Build();
                     ConnectRecorder();

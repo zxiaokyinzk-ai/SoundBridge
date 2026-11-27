@@ -15,7 +15,7 @@ internal sealed class CableSignalMonitor : IAsyncDisposable
     private CableSignalMonitor(MMDevice device)
     {
         _device = device;
-        _recorder = new WasapiRecorderBuilder().WithDevice(device)
+        _recorder = new WasapiRecorderBuilder().WithDevice(device).WithSharedMode()
             .WithFormat(WaveFormat.CreateIeeeFloatWaveFormat(48000, 2)).WithBufferLength(40).Build();
         _recorder.DataAvailable += (data, flags, _, _) =>
         {

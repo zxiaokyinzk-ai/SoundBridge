@@ -51,11 +51,8 @@ public partial class MainWindow : Window
             if (refreshDevices) await RefreshDevicesAsync();
             var apps = await Task.Run(AudioDeviceService.GetApplications);
             await UpdateAppsAsync(apps);
-            if (_inputBound && _quickRoutes.FirstOrDefault()?.Row is { } sending && !_vm.Sources.Contains(sending))
-            {
-                await StopGameMixAsync();
-                _vm.StatusText = $"{sending.Name} 已关闭，快捷发送已停止。";
-            }
+            if (_inputBound && _sendMusicId != null && !_vm.Sources.Any(s => s.Id == _sendMusicId))
+                _vm.StatusText = "音乐应用已关闭，人声继续送到游戏麦。";
             RefreshVoiceChoices();
             UpdateVoiceButtons();
             CheckOtherCableSources(apps);
@@ -325,6 +322,9 @@ public partial class MainWindow : Window
         if (_cableMeter != null && ++_meterTick % 4 == 0)
         {
             var level = _cableMeter.ReadLevel();
+            if (_sendMicId != null)
+                level += _router.Engine.GetMeters().SourcePeaks.GetValueOrDefault(_sendMicId) > .0001f
+                    ? " · 人声有信号" : " · 人声当前无电平，请说话检查";
             CableSignalText.Text = _otherCableApps.Length == 0 ? level :
                 $"{level} · {_otherCableApps} 也在虚拟线上播放，可在该应用中把输出改为耳机";
         }
