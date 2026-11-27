@@ -8,6 +8,43 @@ public static class AudioEngineSelfTest
     public static IReadOnlyList<string> Run()
     {
         List<string> results = [];
+        var calibrationMixer = new RoutingMixer();
+        var calibrationBranch = calibrationMixer.Add("calibration", new());
+        var processor = new SpeakerProcessor(calibrationMixer);
+        float[] stereo = [0.8f, 0.2f, -0.4f, -0.1f];
+        var calibrated = new float[4];
+        foreach (var mode in Enum.GetValues<SpeakerChannel>())
+        {
+            processor.Configure(mode, 0);
+            calibrationBranch.Buffer.Write(stereo);
+            processor.Read(calibrated);
+            var expected = mode switch {
+                SpeakerChannel.Left => new float[] { .8f, .8f, -.4f, -.4f },
+                SpeakerChannel.Right => [.2f, .2f, -.1f, -.1f],
+                SpeakerChannel.Mono => [.5f, .5f, -.25f, -.25f],
+                _ => stereo
+            };
+            Assert(calibrated.Zip(expected).All(p => Near(p.First, p.Second)), "Speaker channel mapping failed.");
+        }
+        processor.Configure(SpeakerChannel.Stereo, 1);
+        calibrationBranch.Buffer.Write(stereo);
+        var latencyBlock = new float[96];
+        processor.Read(latencyBlock);
+        Assert(latencyBlock.All(x => x == 0), "Delay did not insert exactly 48 stereo frames.");
+        processor.Read(calibrated);
+        Assert(calibrated.SequenceEqual(stereo), "Delay changed samples or crossed channels.");
+        processor.Configure(SpeakerChannel.Stereo, 0);
+        processor.Read(calibrated);
+        Assert(calibrated.All(x => x == 0), "Changing delay replayed old audio.");
+        var oldPreset = System.Text.Json.JsonSerializer.Deserialize<RoutingPreset>(
+            """{"Version":2,"Outputs":[{"Id":"a","DeviceId":"a","Gain":70}],"Sources":[]}""")!;
+        Assert(oldPreset.Outputs[0].DelayMs == 0 && oldPreset.Outputs[0].ChannelIndex == 0,
+            "Old presets must preserve stereo without delay.");
+        var newPreset = new RoutingPreset { Version = 3, Outputs = [new("a", "a", 70, 2, 145, true)] };
+        var restoredPreset = System.Text.Json.JsonSerializer.Deserialize<RoutingPreset>(
+            System.Text.Json.JsonSerializer.Serialize(newPreset))!;
+        Assert(restoredPreset.Outputs.SequenceEqual(newPreset.Outputs), "Speaker calibration preset did not round-trip.");
+        results.Add("PASS stereo/left/right/mono mapping, exact stereo delay, delay reset and v2/v3 preset compatibility");
         var firstOutput = new RoutingMixer();
         var secondOutput = new RoutingMixer();
         var source = new SourceControls { Gain = 0.5f };

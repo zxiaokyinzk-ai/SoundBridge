@@ -73,7 +73,7 @@ public partial class MainWindow : Window
         var devices = await Task.Run(AudioDeviceService.GetDevices);
         if (_devices.Count > 0 && devices.SequenceEqual(_devices)) return;
         _devices = devices;
-        var gains = _vm.Outputs.ToDictionary(p => p.Id, p => p.Gain);
+        var previousOutputs = _vm.Outputs.ToDictionary(p => p.Id);
         var selections = _vm.Sources.ToDictionary(s => s.Id, s => Selected(s).Select(p => p.Id).ToHashSet());
         var render = devices.Where(d => !d.IsInput).OrderByDescending(d => d.IsVirtualCable && !d.IsMultichannelCable)
             .ThenByDescending(d => IsHeadphone(d.Name))
@@ -82,7 +82,7 @@ public partial class MainWindow : Window
         foreach (var device in render)
         {
             var label = device.IsVirtualCable ? (device.IsMultichannelCable ? "游戏麦 · 16 声道" : "游戏麦克风") : IsHeadphone(device.Name) ? "耳机" : device.IsDefault ? "音响 · 默认" : "播放设备";
-            var port = new OutputPort(device.Id, label, device.Name, true, device.IsVirtualCable) { Gain = gains.GetValueOrDefault(device.Id, 100) };
+            var port = new OutputPort(device.Id, label, device.Name, true, device.IsVirtualCable) { Gain = previousOutputs.GetValueOrDefault(device.Id)?.Gain ?? 100, ChannelIndex = previousOutputs.GetValueOrDefault(device.Id)?.ChannelIndex ?? 0, DelayMs = previousOutputs.GetValueOrDefault(device.Id)?.DelayMs ?? 0, InGroup = previousOutputs.GetValueOrDefault(device.Id)?.InGroup ?? false };
             SubscribeOutput(port);
             _vm.Outputs.Add(port);
         }
@@ -116,6 +116,11 @@ public partial class MainWindow : Window
 
     private void SubscribeOutput(OutputPort port) => port.PropertyChanged += (_, e) =>
     {
+        if (e.PropertyName is nameof(OutputPort.ChannelIndex) or nameof(OutputPort.DelayMs))
+        {
+            _router.Engine.SetSpeakerProcessing(port.Id, (SpeakerChannel)port.ChannelIndex, port.DelayMs);
+            _vm.StatusText = "已更新转发声道和延迟。应用原声直出的设备请在原应用中调整。";
+        }
         if (e.PropertyName == nameof(OutputPort.Gain)) _router.Engine.SetOutputGain(port.Id, (float)(port.Gain / 100));
     };
 
@@ -329,6 +334,13 @@ public partial class MainWindow : Window
                 $"{level} · {_otherCableApps} 也在虚拟线上播放，可在该应用中把输出改为耳机";
         }
         var meters = _router.Engine.GetMeters();
+        if (_inputBound)
+        {
+            float music = _sendMusicId == null ? 0 : meters.SourcePeaks.GetValueOrDefault(_sendMusicId);
+            float voice = _sendMicId == null ? 0 : meters.SourcePeaks.GetValueOrDefault(_sendMicId);
+            SendLevelsText.Text = $"音乐输入 {music * 100:0.0}% · 人声输入 {voice * 100:0.0}%";
+        }
+        else SendLevelsText.Text = "人声与音乐同时输出，游戏扬声器选择耳机";
         foreach (var r in _vm.Sources)
             r.Meter = 100 * Math.Max(r.App?.Peak ?? 0, meters.SourcePeaks.GetValueOrDefault(r.Id));
     }
@@ -340,6 +352,18 @@ public partial class MainWindow : Window
         catch (Exception ex) { _vm.StatusText = ex.Message; }
         finally { IsEnabled = true; _operations.Release(); }
     }
+
+    private async void ConnectSpeakerGroup_Click(object sender, RoutedEventArgs e) => await RunActionAsync(async () =>
+    {
+        if (ShareSourcePicker.SelectedItem is not SourceVm source)
+            throw new InvalidOperationException("请先在上方选择应用或音频文件。");
+        var group = _vm.Outputs.Where(p => p.IsPhysical && p.InGroup).ToList();
+        if (group.Count == 0) throw new InvalidOperationException("请先勾选分组中的音响。");
+        SetChecks(source, Selected(source).Select(p => p.Id).Concat(group.Select(p => p.Id)).ToArray());
+        await ApplyRowAsync(source);
+        if (!source.Managed) return;
+        _vm.StatusText = source.NativeNotice ?? "已加入音响分组。声道和延迟作用于转发声音；添加音频文件可校准全部所选音响。";
+    });
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await ScanAsync(true);
     private async void Stop_Click(object sender, RoutedEventArgs e) => await RunActionAsync(ReleaseAllAsync);
@@ -364,8 +388,8 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            var preset = new RoutingPreset { Version = 2,
-                Outputs = _vm.Outputs.Where(p => p.Available).Select(p => new PresetOutput(p.Id, p.Id, p.Gain)).ToList(),
+            var preset = new RoutingPreset { Version = 3,
+                Outputs = _vm.Outputs.Where(p => p.Available).Select(p => new PresetOutput(p.Id, p.Id, p.Gain, p.ChannelIndex, p.DelayMs, p.InGroup)).ToList(),
                 Sources = _vm.Sources.Where(s => s.Managed || s.Kind == SourceKind.File).Select(s => new PresetSource(s.Name, s.Kind,
                     s.App?.ProcessName, s.DeviceId, s.FilePath, s.Gain, s.Muted, false, false, false, Selected(s).Select(p => p.Id).ToList())).ToList() };
             File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true }));
@@ -381,7 +405,7 @@ public partial class MainWindow : Window
         await RunActionAsync(async () =>
         {
             var preset = JsonSerializer.Deserialize<RoutingPreset>(File.ReadAllText(dialog.FileName));
-            if (preset == null || preset.Version is < 1 or > 2 || preset.Outputs == null || preset.Sources == null)
+            if (preset == null || preset.Version is < 1 or > 3 || preset.Outputs == null || preset.Sources == null)
                 throw new InvalidDataException("无法识别该方案。");
             await ReleaseAllAsync();
             if (_vm.Sources.Any(r => r.Managed)) return;
@@ -389,7 +413,13 @@ public partial class MainWindow : Window
             foreach (var output in preset.Outputs)
             {
                 var port = _vm.Outputs.FirstOrDefault(p => p.Id == output.DeviceId);
-                if (port != null) port.Gain = Math.Clamp(output.Gain, 0, 100);
+                if (port != null)
+                {
+                    port.Gain = Math.Clamp(output.Gain, 0, 100);
+                    port.ChannelIndex = port.IsPhysical ? output.ChannelIndex : 0;
+                    port.DelayMs = port.IsPhysical ? output.DelayMs : 0;
+                    port.InGroup = port.IsPhysical && output.InGroup;
+                }
             }
             int skipped = 0;
             var warnings = new List<string>();
@@ -406,7 +436,7 @@ public partial class MainWindow : Window
                     AddRow(row);
                 }
                 if (row == null) { skipped++; continue; }
-                var ids = preset.Version == 2 ? s.Endpoints ?? [] :
+                var ids = preset.Version >= 2 ? s.Endpoints ?? [] :
                     preset.Outputs.Where(p => (p.Id == "headphones" && s.ToHeadphones) || (p.Id == "speakers" && s.ToSpeakers) || (p.Id == "game" && s.ToGame))
                         .Select(p => p.DeviceId).OfType<string>().ToList();
                 if (ids.Any(id => !_vm.Outputs.Any(p => p.Id == id && p.Available))) { skipped++; continue; }
@@ -425,7 +455,7 @@ public partial class MainWindow : Window
         Process.Start(new ProcessStartInfo("control.exe", "mmsys.cpl,,1") { UseShellExecute = true });
     private void OpenCableSite_Click(object sender, RoutedEventArgs e) => Open("https://vb-audio.com/Cable/");
     private void ShowHelp_Click(object sender, RoutedEventArgs e) => MessageBox.Show(this,
-        "正在播放的应用会自动出现，初始勾选表示 Windows 当前的播放设备。\n\n同一行勾选多个设备即可同时播放。取消最后一个输出口会使该应用静音，点击「恢复系统播放」可恢复原设置。\n\n要给队友听，把音乐和实体麦克风都勾到同一个游戏麦克风列。使用 VB-CABLE 时，声桥输出到 CABLE Input，游戏麦克风选择 CABLE Output。游戏音效的那一行只选自己的设备。\n\n转发音量控制声桥生成的副本，应用原声音量在原软件中调节。浏览器按照应用显示，多个标签页可能一起被捕获。", "声桥 · 使用指南");
+        "正在播放的应用会自动出现，初始勾选表示 Windows 当前的播放设备。\n\n同一行勾选多个设备即可同时播放。取消最后一个输出口会使该应用静音，点击「恢复系统播放」可恢复原设置。\n\n要给队友听，把音乐和实体麦克风都勾到同一个游戏麦克风列。使用 VB-CABLE 时，华声输出到 CABLE Input，游戏麦克风选择 CABLE Output。游戏音效的那一行只选自己的设备。\n\n转发音量控制华声生成的副本，应用原声音量在原软件中调节。浏览器按照应用显示，多个标签页可能一起被捕获。", "华声 · 使用指南");
 
     private async void WindowClosing(object? sender, CancelEventArgs e)
     {

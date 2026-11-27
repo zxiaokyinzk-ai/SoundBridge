@@ -73,7 +73,7 @@ public sealed class AudioEngine : IAsyncDisposable
             ValidateGain(source.Gain);
             if (source.DestinationIds.Any(id => !ids.Contains(id))) throw new ArgumentException($"{source.Name} 的输出通道不存在。");
             if (source.Kind == SourceKind.Process && (source.ProcessId == 0 || source.ProcessId == Environment.ProcessId))
-                throw new ArgumentException("请选择有效的外部应用，不能捕获声桥自身。");
+                throw new ArgumentException("请选择有效的外部应用，不能捕获华声自身。");
         }
         foreach (var output in outputs)
         {
@@ -172,6 +172,10 @@ public sealed class AudioEngine : IAsyncDisposable
             Volatile.Write(ref branch.Gain, gain);
     }
     public void SetOutputGain(string id, float gain) { ValidateGain(gain); if (_outputs.TryGetValue(id, out var o)) Volatile.Write(ref o.Mixer.Gain, gain); }
+    public void SetSpeakerProcessing(string id, SpeakerChannel channel, int delayMs)
+    {
+        if (_outputs.TryGetValue(id, out var output)) output.Processor.Configure(channel, delayMs);
+    }
     public void SetOutputMuted(string id, bool muted) { if (_outputs.TryGetValue(id, out var o)) Volatile.Write(ref o.Mixer.Muted, muted); }
     public void SetRoute(string sourceId, string outputId, bool enabled)
     {
@@ -234,9 +238,12 @@ public sealed class AudioEngine : IAsyncDisposable
         private readonly MMDevice _device;
         private readonly WasapiPlayer _player;
         internal RoutingMixer Mixer { get; } = new();
+        internal SpeakerProcessor Processor { get; }
 
         internal OutputRuntime(OutputConfig config, Action<string> error)
         {
+            Processor = new SpeakerProcessor(Mixer);
+            Processor.Configure(config.Channel, config.DelayMs);
             using var enumerator = new MMDeviceEnumerator();
             var device = enumerator.GetDevice(config.DeviceId);
             Mixer.Gain = config.Gain;
@@ -267,7 +274,7 @@ public sealed class AudioEngine : IAsyncDisposable
                 var player = new WasapiPlayerBuilder().WithDevice(output).WithSharedMode()
                     .WithLatency(20).WithMmcssThreadPriority().Build();
                 player.PlaybackStopped += (_, e) => { if (e.Exception != null) error($"{config.Name} 输出已停止：{e.Exception.Message}"); };
-                try { player.Init(new SampleToWaveProvider(Mixer)); return player; }
+                try { player.Init(new SampleToWaveProvider(Processor)); return player; }
                 catch { player.Dispose(); throw; }
             }
         }

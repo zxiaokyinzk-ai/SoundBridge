@@ -1,5 +1,5 @@
 <Window x:Class="AudioRouter.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="声桥 · 音频控制台"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:AudioRouter" Title="华声 · 音频控制台"
         Width="1010" SizeToContent="Height" MinWidth="800" MinHeight="370" MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}" WindowStartupLocation="CenterScreen"
         Loaded="LoadTheme" Style="{StaticResource {x:Type Window}}" UseLayoutRounding="True">
     <Window.Resources>
@@ -21,7 +21,7 @@
                     <Path Stroke="{DynamicResource OnAccentBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                           HorizontalAlignment="Center" VerticalAlignment="Center" Data="M 2,7 L 2,15 M 7,2 L 7,20 M 12,5 L 12,17 M 17,0 L 17,22"/>
                 </Border>
-                <TextBlock Text="声桥" FontSize="27" FontWeight="SemiBold"/>
+                <TextBlock Text="华声" FontSize="27" FontWeight="SemiBold"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                 <TextBlock Text="主题" Style="{StaticResource SmallLabel}" Margin="0,0,8,0"/>
@@ -67,7 +67,7 @@
                     <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
                         <TextBlock Text="发给队友的音乐音量" Style="{StaticResource SmallLabel}" Margin="0,0,12,0"/>
                         <Slider x:Name="MusicSendVolume" Width="120" Value="25" ValueChanged="MusicSendVolume_Changed"/>
-                        <TextBlock Text="人声与音乐同时输出，游戏扬声器选择耳机" Style="{StaticResource SmallLabel}" Margin="12,0,0,0"/>
+                        <TextBlock x:Name="SendLevelsText" Text="人声与音乐同时输出，游戏扬声器选择耳机" Style="{StaticResource SmallLabel}" Margin="12,0,0,0"/>
                     </StackPanel>
                 <TextBlock Text="连接时将虚拟线设为默认话筒，两端音量临时调至 100%。队友语音的默认播放切到监听设备。系统播放若正走虚拟线，也切到监听设备。断开后还原。"
                            ToolTip="调整的是 CABLE Input 和 CABLE Output 的设备音量。游戏麦和耳返可分别开关。" Style="{StaticResource SmallLabel}" Margin="0,7,0,0" TextWrapping="Wrap"/>
@@ -110,7 +110,7 @@
                             <ProgressBar Value="{Binding Meter, Mode=OneWay}" Height="3" Maximum="100"/></StackPanel>
                     </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                     <DataGridTemplateColumn Header="转发音量" Width="100"><DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <StackPanel VerticalAlignment="Center" Margin="8,0"><Slider Value="{Binding Gain,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" ToolTip="调节声桥转发的声音。原声音量在应用内调节。"/>
+                        <StackPanel VerticalAlignment="Center" Margin="8,0"><Slider Value="{Binding Gain,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" ToolTip="调节华声转发的声音。原声音量在应用内调节。"/>
                             <CheckBox Content="转发静音" FontSize="10" IsChecked="{Binding Muted,Mode=TwoWay}"/></StackPanel>
                     </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                 </DataGrid.Columns>
@@ -125,7 +125,7 @@
                 </DockPanel>
             </Expander>
             <Expander Grid.Row="1" Header="更多设置" FontSize="12">
-                <ScrollViewer MaxHeight="128" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="16,5,0,3">
                         <WrapPanel>
                             <Button Click="SavePreset_Click" Style="{StaticResource QuietButton}">保存方案</Button><Button Click="LoadPreset_Click" Style="{StaticResource QuietButton}">载入并连接</Button>
@@ -133,6 +133,27 @@
                             <Button Click="OpenCableSite_Click" Style="{StaticResource QuietButton}">VB-CABLE 官网 ↗</Button><Button Click="ShowHelp_Click" Style="{StaticResource QuietButton}">使用指南</Button>
                         </WrapPanel>
                         <TextBlock Text="{Binding CableStatusText}" Style="{StaticResource SmallLabel}" TextWrapping="Wrap" Margin="3,3,0,6"/>
+                        <Expander Header="音响分组与手动校准">
+                            <StackPanel Margin="10,6">
+                                <TextBlock Text="勾选音响组成一组，使用保存方案保留不同组合。延迟以毫秒计，作用于华声转发的声音。" TextWrapping="Wrap" Style="{StaticResource SmallLabel}"/>
+                                <TextBlock Text="原应用直出的设备保留原声。校准所有设备时，可添加音频文件再接入分组。手动延迟用于对齐固定延迟，长时间播放的时钟漂移仍需后续优化。" TextWrapping="Wrap" Style="{StaticResource SmallLabel}" Margin="0,4"/>
+                                <ItemsControl ItemsSource="{Binding Outputs}">
+                                    <ItemsControl.ItemTemplate><DataTemplate>
+                                        <Grid Margin="0,5">
+                                            <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding IsPhysical}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Grid.Style>
+                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="130"/><ColumnDefinition Width="145"/></Grid.ColumnDefinitions>
+                                            <CheckBox Content="{Binding DeviceName}" IsChecked="{Binding InGroup}" VerticalAlignment="Center"/>
+                                            <ComboBox Grid.Column="1" ItemsSource="{x:Static local:OutputPort.ChannelNames}" SelectedIndex="{Binding ChannelIndex,Mode=TwoWay}" Margin="4,0" ToolTip="左/右声道会复制到该设备的两个扬声器"/>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="延迟 ms" VerticalAlignment="Center" Margin="7,0"/>
+                                                <TextBox Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrush}" Width="65" Text="{Binding DelayMs,Mode=TwoWay,UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" ToolTip="0–500 毫秒，按 Tab 应用"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Content="将上方声音加入分组" Click="ConnectSpeakerGroup_Click" HorizontalAlignment="Left" Margin="0,6"/>
+                            </StackPanel>
+                        </Expander>
                         <Expander Header="各输出口的转发音量">
                             <ItemsControl ItemsSource="{Binding Outputs}" Margin="12,2"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate><DataTemplate><StackPanel Width="155" Margin="4,3,14,2"><TextBlock Text="{Binding DeviceName}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding DeviceName}"/>

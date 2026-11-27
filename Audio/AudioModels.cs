@@ -18,6 +18,8 @@ public sealed class SourceConfig
 
 public sealed class OutputConfig
 {
+    public SpeakerChannel Channel { get; set; }
+    public int DelayMs { get; set; }
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "音频输出";
     public string DeviceId { get; set; } = "";

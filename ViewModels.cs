@@ -19,6 +19,13 @@ public abstract class Bindable : INotifyPropertyChanged
 
 public sealed class OutputPort(string id, string label, string deviceName, bool available, bool isGame) : Bindable
 {
+    private int _channelIndex, _delayMs;
+    private bool _inGroup;
+    public bool InGroup { get => _inGroup; set => Set(ref _inGroup, value); }
+    public int ChannelIndex { get => _channelIndex; set => Set(ref _channelIndex, Math.Clamp(value, 0, 3)); }
+    public int DelayMs { get => _delayMs; set => Set(ref _delayMs, Math.Clamp(value, 0, 500)); }
+    public static string[] ChannelNames { get; } = ["立体声", "左声道", "右声道", "合并单声道"];
+    public bool IsPhysical => Available && !IsGame;
     public string Id { get; } = id;
     public string Label { get; } = label;
     public string DeviceName { get; } = deviceName;
@@ -26,7 +33,8 @@ public sealed class OutputPort(string id, string label, string deviceName, bool 
     public bool IsGame { get; } = isGame;
     private double _gain = 100;
     public double Gain { get => _gain; set => Set(ref _gain, Math.Clamp(value, 0, 100)); }
-    public OutputConfig Config() => new() { Id = Id, DeviceId = Id, Name = DeviceName, Gain = (float)(Gain / 100) };
+    public OutputConfig Config() => new() { Id = Id, DeviceId = Id, Name = DeviceName, Gain = (float)(Gain / 100),
+        Channel = (SpeakerChannel)ChannelIndex, DelayMs = DelayMs };
 }
 
 public sealed class RouteCell(OutputPort port) : Bindable
@@ -80,6 +88,7 @@ public sealed class RoutingPreset
     public List<PresetOutput> Outputs { get; set; } = [];
     public List<PresetSource> Sources { get; set; } = [];
 }
-public sealed record PresetOutput(string Id, string? DeviceId, double Gain);
+public sealed record PresetOutput(string Id, string? DeviceId, double Gain,
+    int ChannelIndex = 0, int DelayMs = 0, bool InGroup = false);
 public sealed record PresetSource(string Name, SourceKind Kind, string? ProcessName, string? DeviceId, string? FilePath,
     double Gain, bool Muted, bool ToHeadphones, bool ToSpeakers, bool ToGame, List<string>? Endpoints = null);
