@@ -153,6 +153,7 @@ public partial class MainWindow
             catch (Exception ex) { restoreError = ex; }
         }
         _inputBound = false;
+        _sharedMusicMuted = false;
         if (_sendMusicId != null && _sendCableId != null)
             _router.Engine.SetRouteGain(_sendMusicId, _sendCableId, _previousMusicRouteGain);
         _sendMusicId = null;
@@ -197,6 +198,8 @@ public partial class MainWindow
         bool sharing = _inputBound || _quickRoutes.Count != 0;
         ConnectGameButton.Content = sharing ? "断开游戏麦" : GameInputBinding.HasRestorePoint ? "恢复系统话筒" : "连接游戏麦";
         ConnectionBadge.Text = sharing ? "正在分享 · 人声与音乐独立混音" : "尚未连接";
+        ShareMusicMuteButton.IsEnabled = _inputBound && _sendMusicId != null;
+        ShareMusicMuteButton.Content = _sharedMusicMuted ? "恢复分享音乐" : "静音分享音乐";
         ShareSourcePicker.IsEnabled = !sharing;
         var mic = (VoiceMicPicker.SelectedItem as MicChoice)?.Row;
         var monitor = MonitorDevicePicker.SelectedItem as AudioDeviceInfo;
@@ -216,7 +219,7 @@ public partial class MainWindow
     private void ApplyMonitorVolume(SourceVm row)
     {
         if (row.Id == _sendMusicId && _sendCableId != null)
-            _router.Engine.SetRouteGain(row.Id, _sendCableId, (float)MusicSendVolume.Value / 100);
+            _router.Engine.SetRouteGain(row.Id, _sendCableId, (_sharedMusicMuted ? 0 : (float)MusicSendVolume.Value / 100));
         if (row.Kind == SourceKind.Microphone && VoiceMicPicker.SelectedItem is MicChoice choice && choice.Row == row
             && MonitorDevicePicker.SelectedItem is AudioDeviceInfo monitor)
             _router.Engine.SetRouteGain(row.Id, monitor.Id, (float)MonitorVolume.Value / 100);
@@ -224,6 +227,6 @@ public partial class MainWindow
     private void MusicSendVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_sendMusicId != null && _sendCableId != null)
-            _router.Engine.SetRouteGain(_sendMusicId, _sendCableId, (float)e.NewValue / 100);
+            _router.Engine.SetRouteGain(_sendMusicId, _sendCableId, (_sharedMusicMuted ? 0 : (float)e.NewValue / 100));
     }
 }

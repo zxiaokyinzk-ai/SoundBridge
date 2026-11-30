@@ -86,6 +86,8 @@ public partial class App : Application
             ?? (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
         var menu = new System.Windows.Forms.ContextMenuStrip();
         menu.Items.Add("打开 Hushen工具箱", null, (_, _) => Dispatcher.BeginInvoke(RestoreMainWindow));
+        menu.Items.Add("静音 / 恢复分享音乐", null, (_, _) => Dispatcher.BeginInvoke(() =>
+        { if (MainWindow is MainWindow window) window.ToggleSharedMusic(); }));
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         menu.Items.Add("退出", null, (_, _) => Dispatcher.BeginInvoke(() =>
         {

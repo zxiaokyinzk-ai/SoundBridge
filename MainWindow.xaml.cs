@@ -28,6 +28,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _vm;
+        SourceInitialized += (_, _) => InitializeShortcuts();
+        Closed += (_, _) => DisposeShortcuts();
         Loaded += async (_, _) =>
         {
             await ScanAsync(true);
@@ -337,12 +339,10 @@ public partial class MainWindow : Window
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await ScanAsync(true);
     private async void Stop_Click(object sender, RoutedEventArgs e) => await RunActionAsync(ReleaseAllAsync);
 
-    private void AddFile_Click(object sender, RoutedEventArgs e)
+    private async void AddFile_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Title = "选择要连接的文件", Filter = "音频文件|*.mp3;*.wav;*.flac;*.m4a;*.aac;*.wma;*.aiff;*.aif|所有文件|*.*", Multiselect = true };
-        if (dialog.ShowDialog(this) != true) return;
-        foreach (var file in dialog.FileNames) AddRow(new SourceVm { Name = Path.GetFileName(file), Id = Guid.NewGuid().ToString("N"),
-            Kind = SourceKind.File, FilePath = file, Status = "音频文件 · 勾选后循环播放" });
+        var dialog = new OpenFileDialog { Title = "导入音频文件", Filter = "音频文件|*.mp3;*.wav;*.flac;*.m4a;*.aac;*.wma;*.aiff;*.aif", Multiselect = true };
+        if (dialog.ShowDialog(this) == true) await ImportAudioAsync(dialog.FileNames);
     }
 
     private async void RemoveFile_Click(object sender, RoutedEventArgs e)
