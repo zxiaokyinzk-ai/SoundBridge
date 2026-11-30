@@ -426,11 +426,24 @@ public partial class MainWindow : Window
     private void ShowHelp_Click(object sender, RoutedEventArgs e) => MessageBox.Show(this,
         "正在播放的应用会自动出现，初始勾选表示 Windows 当前的播放设备。\n\n在「声音路由」的应用卡片中勾选多个设备即可同时播放。取消最后一个输出口会使该应用静音，点击「恢复系统播放」可恢复原设置。\n\n要给队友听，把音乐和实体麦克风都连接到同一个游戏麦克风。使用 VB-CABLE 时，Hushen工具箱输出到 CABLE Input，游戏麦克风选择 CABLE Output。游戏音效只选自己的耳机或音响。\n\n转发音量控制Hushen工具箱生成的副本，应用原声音量在原软件中调节。浏览器按照应用显示，多个标签页可能一起被捕获。", "Hushen工具箱 · 使用指南");
 
+    private bool _exitRequested;
+
+    internal void RequestExit()
+    {
+        _exitRequested = true;
+        Close();
+    }
+
     private async void WindowClosing(object? sender, CancelEventArgs e)
     {
         if (_closed) return;
         e.Cancel = true;
         if (_closing) return;
+        if (!_exitRequested)
+        {
+            Hide();
+            return;
+        }
         _closing = true;
         _scan.Stop();
         _meters.Stop();
@@ -439,7 +452,7 @@ public partial class MainWindow : Window
         await RunActionAsync(ReleaseAllAsync);
         if ((_vm.Sources.Any(s => s.Managed) || GameInputBinding.HasRestorePoint) && MessageBox.Show(this, _vm.StatusText + "\n仍要退出吗？", "部分设备未恢复",
             MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
-        { _closing = false; _scan.Start(); _meters.Start(); return; }
+        { _exitRequested = false; _closing = false; _scan.Start(); _meters.Start(); return; }
         await _router.Engine.DisposeAsync();
         _closed = true;
         Close();

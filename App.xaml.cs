@@ -10,6 +10,8 @@ public partial class App : Application
 {
     private EventWaitHandle? _activateWindow;
     private RegisteredWaitHandle? _activationListener;
+    private System.Windows.Forms.NotifyIcon? _tray;
+    private System.Drawing.Icon? _trayIcon;
     protected override async void OnStartup(StartupEventArgs e)
     {
         if (e.Args.Length >= 2 && e.Args[0] is "--hardware-test" or "--test-source")
@@ -61,19 +63,51 @@ public partial class App : Application
             return;
         }
         _activationListener = ThreadPool.RegisterWaitForSingleObject(_activateWindow, (_, _) =>
-            Dispatcher.BeginInvoke(() =>
-            {
-                if (MainWindow is not { } window) return;
-                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-                window.Activate();
-            }), null, Timeout.Infinite, false);
+            Dispatcher.BeginInvoke(RestoreMainWindow), null, Timeout.Infinite, false);
         SoundBridgeTheme.Apply(SoundBridgeTheme.Load());
-        MainWindow = e.Args.Contains("--launcher") ? new LauncherWindow() : new MainWindow();
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
+        // Older shortcuts may still pass --launcher; all normal launches now open the workspace.
+        MainWindow = new MainWindow();
+        CreateTray();
         MainWindow.Show();
+    }
+
+    internal void RestoreMainWindow()
+    {
+        if (MainWindow is not { } window) return;
+        window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Activate();
+    }
+
+    private void CreateTray()
+    {
+        _trayIcon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)
+            ?? (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
+        var menu = new System.Windows.Forms.ContextMenuStrip();
+        menu.Items.Add("打开 Hushen工具箱", null, (_, _) => Dispatcher.BeginInvoke(RestoreMainWindow));
+        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        menu.Items.Add("退出", null, (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            RestoreMainWindow();
+            if (MainWindow is MainWindow window) window.RequestExit();
+        }));
+        _tray = new System.Windows.Forms.NotifyIcon
+        {
+            Icon = _trayIcon, Text = "Hushen工具箱 · 后台音频服务", ContextMenuStrip = menu, Visible = true
+        };
+        _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(RestoreMainWindow);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        if (_tray != null)
+        {
+            _tray.Visible = false;
+            _tray.ContextMenuStrip?.Dispose();
+            _tray.Dispose();
+        }
+        _trayIcon?.Dispose();
         _activationListener?.Unregister(null);
         _activateWindow?.Dispose();
         base.OnExit(e);
