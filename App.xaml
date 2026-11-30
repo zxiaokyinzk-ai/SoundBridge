@@ -230,8 +230,8 @@
         </Style>
 
 <Style x:Key="NavigationTab" TargetType="RadioButton">
- <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,0,8"/>
- <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><Border x:Name="Frame" Background="Transparent" CornerRadius="9" Padding="16,14"><ContentPresenter/></Border><ControlTemplate.Triggers>
+ <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,0,5"/>
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><Border x:Name="Frame" Background="Transparent" CornerRadius="9" Padding="14,12"><ContentPresenter/></Border><ControlTemplate.Triggers>
  <Trigger Property="IsChecked" Value="True"><Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}"/><Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}"/></Trigger>
  <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter TargetName="Frame" Property="BorderThickness" Value="1"/></Trigger>
@@ -239,7 +239,7 @@
 </Style>
 <Style x:Key="DeviceChip" TargetType="CheckBox">
  <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/><Setter Property="Cursor" Value="Hand"/>
- <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox"><Border x:Name="Frame" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBrush}" CornerRadius="9" Padding="10,9"><DockPanel><TextBlock x:Name="Mark" DockPanel.Dock="Left" Text="○" Foreground="{DynamicResource MutedBrush}" Margin="0,0,9,0" VerticalAlignment="Center"/><ContentPresenter/></DockPanel></Border><ControlTemplate.Triggers>
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox"><Border x:Name="Frame" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBrush}" CornerRadius="6" Padding="8,7"><DockPanel><TextBlock x:Name="Mark" DockPanel.Dock="Left" Text="○" Foreground="{DynamicResource MutedBrush}" Margin="0,0,9,0" VerticalAlignment="Center"/><ContentPresenter/></DockPanel></Border><ControlTemplate.Triggers>
  <Trigger Property="IsChecked" Value="True"><Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}"/><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter TargetName="Mark" Property="Text" Value="✓"/><Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource AccentBrush}"/></Trigger>
  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
  <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>

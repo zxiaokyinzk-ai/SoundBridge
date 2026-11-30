@@ -7,17 +7,17 @@
   <CollectionViewSource x:Key="SourceView" Source="{Binding Sources}" Filter="FilterSources"/>
   <Style x:Key="Caption" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
   <Style x:Key="SectionTitle" TargetType="TextBlock"><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
-  <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="{DynamicResource PanelBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="24"/></Style>
+  <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="{DynamicResource PanelBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="24"/></Style>
   <Style x:Key="Page" TargetType="ScrollViewer"><Setter Property="VerticalScrollBarVisibility" Value="Auto"/><Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/><Setter Property="Visibility" Value="Collapsed"/><Setter Property="Padding" Value="32,22,32,24"/></Style>
  </Window.Resources>
  <Grid>
   <Grid.ColumnDefinitions><ColumnDefinition Width="184"/><ColumnDefinition/></Grid.ColumnDefinitions>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="0"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <Grid Grid.ColumnSpan="2" Margin="24,18,24,18">
+  <Grid Grid.ColumnSpan="2" Margin="24,14,24,14">
    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
    <StackPanel Orientation="Horizontal">
-    <Border Background="{DynamicResource AccentBrush}" Width="44" Height="44" CornerRadius="13" Margin="0,0,13,0"><Path Stroke="{DynamicResource OnAccentBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M 2,7 L 2,15 M 7,2 L 7,20 M 12,5 L 12,17 M 17,0 L 17,22"/></Border>
-    <StackPanel><TextBlock Text="Hushen工具箱" FontSize="23" FontWeight="SemiBold"/><TextBlock Text="AUDIO WORKSPACE  /  声音自由连接" Style="{StaticResource Caption}"/></StackPanel>
+    <Border Background="{DynamicResource AccentBrush}" Width="36" Height="36" CornerRadius="9" Margin="0,0,13,0"><Path Stroke="{DynamicResource OnAccentBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M 2,7 L 2,15 M 7,2 L 7,20 M 12,5 L 12,17 M 17,0 L 17,22"/></Border>
+    <StackPanel><TextBlock Text="HUSHEN" FontSize="22" FontFamily="Segoe UI" FontWeight="SemiBold"/><TextBlock Text="工具箱  /  AUDIO CONSOLE" Style="{StaticResource Caption}"/></StackPanel>
    </StackPanel>
    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
     <CheckBox Content="窗口置顶" IsChecked="{Binding Topmost,RelativeSource={RelativeSource AncestorType=Window},Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,16,0"/><Button Content="载入方案" Click="LoadPreset_Click" Style="{StaticResource QuietButton}" Margin="0,0,4,0"/><Button Content="保存方案" Click="SavePreset_Click" Margin="0,0,16,0"/>
@@ -25,72 +25,69 @@
    </StackPanel>
   </Grid>
   <Border Grid.Row="1" Grid.RowSpan="2" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,1,0" Padding="12,22"><StackPanel><TextBlock Text="声音工作台" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="14,0,0,18"/>
-   <RadioButton x:Name="NavVoice" GroupName="Navigation" IsChecked="True" Content="游戏与通话" Style="{StaticResource NavigationTab}"/>
-   <RadioButton x:Name="NavRoutes" GroupName="Navigation" Content="声音分配" Style="{StaticResource NavigationTab}"/>
-   <RadioButton x:Name="NavSpeakers" GroupName="Navigation" Content="音响组合" Style="{StaticResource NavigationTab}"/>
-   <RadioButton x:Name="NavSettings" GroupName="Navigation" Content="设置与检查" Style="{StaticResource NavigationTab}"/>
+   <RadioButton x:Name="NavVoice" GroupName="Navigation" IsChecked="True" Content="◉   混音工作台" Style="{StaticResource NavigationTab}"/>
+   <RadioButton x:Name="NavRoutes" GroupName="Navigation" Content="⇄   声音路由" Style="{StaticResource NavigationTab}"/>
+   <RadioButton x:Name="NavSpeakers" GroupName="Navigation" Content="▤   输出设备" Style="{StaticResource NavigationTab}"/>
+   <RadioButton x:Name="NavSettings" GroupName="Navigation" Content="⚙   设备与诊断" Style="{StaticResource NavigationTab}"/>
   </StackPanel></Border>
 
   <ScrollViewer Grid.Column="1" Grid.Row="2" x:Name="VoicePage">
    <ScrollViewer.Style><Style TargetType="ScrollViewer" BasedOn="{StaticResource Page}"><Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=NavVoice}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></ScrollViewer.Style>
    <StackPanel>
-    <TextBlock Text="一起听，也畅快聊。" FontSize="27" FontWeight="SemiBold"/><TextBlock Text="把音乐与人声一起分享给队友，游戏音效和队友语音留在自己的耳机。" Style="{StaticResource Caption}" Margin="0,8,0,16"/>
-    <Grid>
-     <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="20"/><ColumnDefinition/></Grid.ColumnDefinitions>
-     <Border Style="{StaticResource Card}"><StackPanel>
-      <TextBlock Text="01  分享什么" Style="{StaticResource SectionTitle}"/>
-      <DockPanel Margin="0,14,0,8"><Button DockPanel.Dock="Right" Click="AddFile_Click" Content="＋ 添加文件" Style="{StaticResource QuietButton}" Padding="6,0"/><TextBlock Text="音乐 / 应用声音" Style="{StaticResource Caption}" VerticalAlignment="Center"/></DockPanel>
-      <Grid><ComboBox x:Name="ShareSourcePicker" DisplayMemberPath="Name" AutomationProperties.Name="分享的应用或文件"/>
-       <TextBlock Margin="13,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Text="先播放音乐，或添加音频文件"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding SelectedIndex, ElementName=ShareSourcePicker}" Value="-1"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+    <DockPanel Margin="0,4,0,18"><Border DockPanel.Dock="Right" Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="12,7" VerticalAlignment="Center"><TextBlock Text="立体声 · 48 kHz" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontFamily="Consolas"/></Border><StackPanel><TextBlock Text="混音工作台" FontSize="25" FontWeight="SemiBold"/><TextBlock Text="音乐、人声与监听，各自独立控制。" Style="{StaticResource Caption}" Margin="0,8,0,0"/></StackPanel></DockPanel>
+    <Border Style="{StaticResource Card}" Padding="0" CornerRadius="12">
+     <StackPanel>
+      <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="22,16"><DockPanel><Button DockPanel.Dock="Right" Content="＋ 音频文件" Click="AddFile_Click" Style="{StaticResource QuietButton}" Padding="8,0"/><TextBlock Text="声音通道" FontWeight="SemiBold"/></DockPanel></Border>
+      <Grid Margin="0,18,0,16"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <StackPanel Margin="22,0">
+        <DockPanel Margin="0,0,0,16"><TextBlock Text="01" Foreground="{DynamicResource MutedBrush}" FontFamily="Consolas" FontSize="11" DockPanel.Dock="Right"/><TextBlock Text="♫  音乐" FontSize="17" FontWeight="SemiBold"/></DockPanel>
+        <TextBlock Text="分享来源" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
+        <Grid><ComboBox x:Name="ShareSourcePicker" DisplayMemberPath="Name" AutomationProperties.Name="分享的应用或文件"/><TextBlock Text="选择应用或添加文件" Margin="12,0,26,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" IsHitTestVisible="False" FontSize="12"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding SelectedIndex,ElementName=ShareSourcePicker}" Value="-1"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></Grid>
+        <TextBlock Text="输入电平" Style="{StaticResource Caption}" Margin="0,16,0,9"/><ProgressBar x:Name="MusicInputMeter" Height="6"/>
+        <DockPanel Margin="0,18,0,8"><TextBlock DockPanel.Dock="Right" Text="{Binding Value,ElementName=MusicSendVolume,StringFormat={}{0:0}%}" FontFamily="Consolas" Foreground="{DynamicResource AccentBrush}"/><TextBlock Text="发送音量" Style="{StaticResource Caption}"/></DockPanel><Slider x:Name="MusicSendVolume" Value="25" ValueChanged="MusicSendVolume_Changed" AutomationProperties.Name="发给队友的音乐音量"/>
+        <TextBlock Text="仅调节发给对方的音乐" Style="{StaticResource Caption}" Margin="0,10,0,0"/>
+       </StackPanel>
+       <Border Grid.Column="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0"><StackPanel Margin="22,0">
+        <DockPanel Margin="0,0,0,16"><TextBlock Text="02" Foreground="{DynamicResource MutedBrush}" FontFamily="Consolas" FontSize="11" DockPanel.Dock="Right"/><TextBlock Text="◉  人声" FontSize="17" FontWeight="SemiBold"/></DockPanel>
+        <TextBlock Text="实体麦克风" Style="{StaticResource Caption}" Margin="0,0,0,8"/><ComboBox x:Name="VoiceMicPicker" DisplayMemberPath="Name" AutomationProperties.Name="我的麦克风"/>
+        <TextBlock Text="输入电平" Style="{StaticResource Caption}" Margin="0,16,0,9"/><ProgressBar x:Name="VoiceInputMeter" Height="6" Foreground="{DynamicResource SealBrush}"/>
+        <TextBlock Text="人声独立混入" FontWeight="SemiBold" Margin="0,20,0,8"/><TextBlock Text="调低音乐不会压低你的声音" Style="{StaticResource Caption}"/>
+        <TextBlock x:Name="SendLevelsText" Text="连接后显示输入电平" Style="{StaticResource Caption}" Margin="0,12,0,0"/>
+       </StackPanel></Border>
+       <StackPanel Grid.Column="2" Margin="22,0">
+        <DockPanel Margin="0,0,0,16"><TextBlock Text="03" Foreground="{DynamicResource MutedBrush}" FontFamily="Consolas" FontSize="11" DockPanel.Dock="Right"/><TextBlock Text="◎  监听" FontSize="17" FontWeight="SemiBold"/></DockPanel>
+        <TextBlock Text="我的耳机 / 音响" Style="{StaticResource Caption}" Margin="0,0,0,8"/><ComboBox x:Name="MonitorDevicePicker" DisplayMemberPath="Name" AutomationProperties.Name="监听设备"/>
+        <DockPanel Margin="0,12,0,10"><Button x:Name="MonitorButton" DockPanel.Dock="Right" Content="开启耳返" Click="ToggleMonitoring_Click" Padding="12,7"/><TextBlock Text="听见自己" Style="{StaticResource Caption}" VerticalAlignment="Center"/></DockPanel>
+        <DockPanel Margin="0,5,0,8"><TextBlock DockPanel.Dock="Right" Text="{Binding Value,ElementName=MonitorVolume,StringFormat={}{0:0}%}" FontFamily="Consolas" Foreground="{DynamicResource SealBrush}"/><TextBlock Text="耳返音量" Style="{StaticResource Caption}"/></DockPanel><Slider x:Name="MonitorVolume" Value="35" ValueChanged="MonitorVolume_Changed" AutomationProperties.Name="耳返音量"/>
+        <TextBlock Text="耳返与游戏麦可分别开关" Style="{StaticResource Caption}" Margin="0,10,0,0"/>
+       </StackPanel>
       </Grid>
-      <ProgressBar x:Name="MusicInputMeter" Margin="1,8,1,16" Height="4" AutomationProperties.Name="音乐输入电平"/>
-      <TextBlock Text="我的麦克风" Style="{StaticResource Caption}" Margin="0,0,0,8"/><ComboBox x:Name="VoiceMicPicker" DisplayMemberPath="Name" AutomationProperties.Name="我的麦克风"/>
-      <ProgressBar x:Name="VoiceInputMeter" Margin="1,8,1,12" Height="4" AutomationProperties.Name="人声输入电平"/>
-      <TextBlock x:Name="SendLevelsText" Text="连接后可查看音乐和人声的输入电平" Style="{StaticResource Caption}"/>
-     </StackPanel></Border>
-     <Border Grid.Column="2" Style="{StaticResource Card}"><StackPanel>
-      <TextBlock Text="02  我在哪里听" Style="{StaticResource SectionTitle}"/><TextBlock Text="耳机 / 音响" Style="{StaticResource Caption}" Margin="0,14,0,8"/>
-      <ComboBox x:Name="MonitorDevicePicker" DisplayMemberPath="Name" AutomationProperties.Name="监听设备"/>
-      <TextBlock Text="用于本地收听，也作为默认的通话播放设备。" Style="{StaticResource Caption}" Margin="0,9,0,18"/><Border Height="1" Background="{DynamicResource BorderBrush}"/>
-      <DockPanel Margin="0,15,0,8"><Button x:Name="MonitorButton" DockPanel.Dock="Right" Click="ToggleMonitoring_Click" Content="开启耳返" Padding="14,8"/><StackPanel><TextBlock Text="听见自己的声音" FontWeight="SemiBold"/><TextBlock Text="耳返可单独开关" Style="{StaticResource Caption}" Margin="0,4,8,0"/></StackPanel></DockPanel>
-      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="42"/></Grid.ColumnDefinitions><TextBlock Text="耳返音量" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,12,0"/><Slider x:Name="MonitorVolume" Grid.Column="1" Value="35" ValueChanged="MonitorVolume_Changed" AutomationProperties.Name="耳返音量"/><TextBlock Grid.Column="2" Text="{Binding Value, ElementName=MonitorVolume, StringFormat={}{0:0}%}" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Caption}"/></Grid>
-     </StackPanel></Border>
-    </Grid>
-    <Border Style="{StaticResource Card}" Margin="0,18,0,18" Background="{DynamicResource AccentSoftBrush}" BorderThickness="0" Padding="24,18">
-     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <StackPanel Margin="0,0,24,0"><TextBlock Text="03  送到游戏或通话" FontSize="16" FontWeight="SemiBold"/>
-       <Grid Margin="0,10,0,0" MaxWidth="420" HorizontalAlignment="Left" Width="400"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions><TextBlock Text="分享的音乐音量" VerticalAlignment="Center" Margin="0,0,16,0"/><Slider x:Name="MusicSendVolume" Grid.Column="1" Value="25" ValueChanged="MusicSendVolume_Changed" AutomationProperties.Name="发给队友的音乐音量"/><TextBlock Grid.Column="2" Text="{Binding Value, ElementName=MusicSendVolume, StringFormat={}{0:0}%}" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
-       <TextBlock Text="只调整分享的音乐，不改变人声音量。" Style="{StaticResource Caption}" Margin="0,5,0,0"/>
-      </StackPanel>
-      <StackPanel Grid.Column="1" VerticalAlignment="Center"><Button x:Name="ConnectGameButton" Content="连接游戏麦" Click="ConnectGameMic_Click" Style="{StaticResource PrimaryButton}" Width="172" Padding="20,14" FontSize="15" ToolTip="临时将虚拟话筒设为默认录音和通信设备，并调整虚拟线两端音量。断开后还原。"/><TextBlock x:Name="ConnectionBadge" Text="尚未连接" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,9,0,0"/></StackPanel>
-     </Grid>
+      <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Background="{DynamicResource CanvasBrush}" CornerRadius="0,0,12,12" Padding="22,18"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel VerticalAlignment="Center"><TextBlock Text="音乐 + 人声  →  游戏麦克风" FontWeight="SemiBold"/><TextBlock x:Name="ConnectionBadge" Text="尚未连接" Style="{StaticResource Caption}" Margin="0,6,0,0"/></StackPanel><Button Grid.Column="1" x:Name="ConnectGameButton" Content="连接游戏麦" Click="ConnectGameMic_Click" Style="{StaticResource PrimaryButton}" Width="160" Padding="18,12" ToolTip="连接时临时调整默认通话设备，断开后还原。"/></Grid></Border>
+     </StackPanel>
     </Border>
-    <Border Style="{StaticResource Card}" Padding="20,16"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-     <StackPanel><TextBlock Text="连接后，在游戏 / 微信中选择" FontWeight="SemiBold"/><TextBlock Text="麦克风：CABLE Output　 ·　扬声器：自己的耳机" Margin="0,8,0,0" Style="{StaticResource Caption}"/><TextBlock x:Name="CableSignalText" Text="等待连接，连接后会检查虚拟话筒的实际信号。" Style="{StaticResource Caption}" Margin="0,7,14,0"/></StackPanel>
-     <Button Grid.Column="1" Content="检查连接 →" Click="ShowCheck_Click" Style="{StaticResource QuietButton}" VerticalAlignment="Center"/>
-    </Grid></Border>
-    <TextBlock Text="连接会临时调整默认通话设备；断开后自动还原。" Style="{StaticResource Caption}" Margin="2,12,0,0"/>
+    <Grid Margin="0,24,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="连接检查" FontWeight="SemiBold"/><TextBlock x:Name="CableSignalText" Text="等待连接" Style="{StaticResource Caption}" Margin="0,10,16,0"/><TextBlock Text="游戏输入选 CABLE Output，游戏扬声器选自己的耳机。" Style="{StaticResource Caption}" Margin="0,8,0,0"/></StackPanel><Button Grid.Column="1" Content="查看详情 ↗" Click="ShowCheck_Click" Style="{StaticResource QuietButton}" VerticalAlignment="Top"/></Grid>
+    <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,22,0,16"/><TextBlock Text="连接会临时调整默认通话设备，断开后自动还原。" Style="{StaticResource Caption}"/>
    </StackPanel>
   </ScrollViewer>
 
   <ScrollViewer Grid.Column="1" Grid.Row="2" x:Name="RoutesPage">
    <ScrollViewer.Style><Style TargetType="ScrollViewer" BasedOn="{StaticResource Page}"><Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=NavRoutes}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></ScrollViewer.Style>
    <StackPanel>
-    <DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="添加音频文件" Click="AddFile_Click" Style="{StaticResource PrimaryButton}"/><Button Content="刷新" Click="Refresh_Click" Margin="8,0,0,0"/></StackPanel><StackPanel><TextBlock Text="每个声音，自由分配。" FontSize="27" FontWeight="SemiBold"/><TextBlock Text="点亮目标设备即可接通。同一个声音可以同时送到多个设备。" Style="{StaticResource Caption}" Margin="0,8,12,0"/></StackPanel></DockPanel>
+    <DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="添加音频文件" Click="AddFile_Click" Style="{StaticResource PrimaryButton}"/><Button Content="刷新" Click="Refresh_Click" Margin="8,0,0,0"/></StackPanel><StackPanel><TextBlock Text="声音路由" FontSize="25" FontWeight="SemiBold"/><TextBlock Text="点亮目标设备即可接通。同一个声音可以同时送到多个设备。" Style="{StaticResource Caption}" Margin="0,8,12,0"/></StackPanel></DockPanel>
     <Grid Margin="0,22,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="240"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Detection}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,12,0"/>
      <TextBox Grid.Column="1" x:Name="SourceSearch" TextChanged="SourceSearch_Changed" AutomationProperties.Name="搜索声音来源" ToolTip="按应用、文件或麦克风名称搜索"/>
      <TextBlock Grid.Column="1" Text="搜索声音来源…" Margin="12,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" IsHitTestVisible="False"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text.Length, ElementName=SourceSearch}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
     </Grid>
     <ItemsControl x:Name="SourceList" ItemsSource="{Binding Source={StaticResource SourceView}}"><ItemsControl.ItemTemplate><DataTemplate>
-     <Border Style="{StaticResource Card}" Padding="20" Margin="0,0,0,12"><StackPanel>
+     <Border Style="{StaticResource Card}" Padding="16" Margin="0,0,0,8"><StackPanel>
       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="46"/><ColumnDefinition/><ColumnDefinition Width="182"/><ColumnDefinition Width="38"/></Grid.ColumnDefinitions>
        <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Width="36" Height="36" VerticalAlignment="Top"><TextBlock Text="{Binding SourceGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
        <StackPanel Grid.Column="1" Margin="0,0,20,0"><TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/><TextBlock Text="{Binding Status}" Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" Margin="0,5,0,8"/><ProgressBar Value="{Binding Meter,Mode=OneWay}" Height="3"/></StackPanel>
        <StackPanel Grid.Column="2"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="转发音量" Style="{StaticResource Caption}"/><TextBlock Grid.Column="1" Text="{Binding Gain,StringFormat={}{0:0}%}" Style="{StaticResource Caption}"/></Grid><Slider Value="{Binding Gain,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="转发音量" ToolTip="仅调整Hushen工具箱转发的声音，原声音量在原应用内调整。"/></StackPanel>
        <CheckBox Grid.Column="3" IsChecked="{Binding Muted,Mode=TwoWay}" Style="{StaticResource MuteCheck}" ToolTip="转发静音" AutomationProperties.Name="转发静音" Margin="6,0,0,0"/>
       </Grid>
-      <ItemsControl ItemsSource="{Binding Ports}" Margin="40,12,0,0"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate>
-       <CheckBox IsChecked="{Binding Connected,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Port.Available}" Style="{StaticResource DeviceChip}" ToolTip="{Binding Port.DeviceName}" AutomationProperties.Name="{Binding Port.DeviceName}" Margin="0,0,8,8"><StackPanel Width="154"><TextBlock Text="{Binding Port.Label}" FontSize="12" FontWeight="SemiBold"/><TextBlock Text="{Binding Port.DeviceName}" FontSize="10" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/></StackPanel></CheckBox>
+      <ItemsControl ItemsSource="{Binding Ports}" Margin="46,10,0,0"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate>
+       <CheckBox IsChecked="{Binding Connected,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Port.Available}" Style="{StaticResource DeviceChip}" ToolTip="{Binding Port.DeviceName}" AutomationProperties.Name="{Binding Port.DeviceName}" Margin="0,0,8,8"><StackPanel Width="134"><TextBlock Text="{Binding Port.Label}" FontSize="12" FontWeight="SemiBold"/><TextBlock Text="{Binding Port.DeviceName}" FontSize="10" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/></StackPanel></CheckBox>
       </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
       <Button Content="移除文件" Click="RemoveFile_Click" HorizontalAlignment="Right" Padding="8,3"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource QuietButton}"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsFile}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Button.Style></Button>
      </StackPanel></Border>
@@ -103,10 +100,10 @@
   <ScrollViewer Grid.Column="1" Grid.Row="2" x:Name="SpeakersPage">
    <ScrollViewer.Style><Style TargetType="ScrollViewer" BasedOn="{StaticResource Page}"><Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=NavSpeakers}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></ScrollViewer.Style>
    <StackPanel>
-    <TextBlock Text="多台音响，一起出声。" FontSize="27" FontWeight="SemiBold"/><TextBlock Text="选择音响，为每台分配声道，再微调延迟。常用组合可保存为方案。" Style="{StaticResource Caption}" Margin="0,8,0,16"/>
+    <TextBlock Text="输出设备" FontSize="25" FontWeight="SemiBold"/><TextBlock Text="选择音响，为每台分配声道，再微调延迟。常用组合可保存为方案。" Style="{StaticResource Caption}" Margin="0,8,0,16"/>
     <Border Style="{StaticResource Card}" Padding="20" Margin="0,0,0,18"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Margin="0,0,18,0"><TextBlock Text="这组音响播放什么" Style="{StaticResource Caption}" Margin="0,0,0,8"/><ComboBox x:Name="GroupSourcePicker" DisplayMemberPath="Name" ItemsSource="{Binding ItemsSource,ElementName=ShareSourcePicker}" SelectedItem="{Binding SelectedItem,ElementName=ShareSourcePicker,Mode=TwoWay}" IsEnabled="{Binding IsEnabled,ElementName=ShareSourcePicker}" AutomationProperties.Name="音响组合的声音来源"/></StackPanel><Button Grid.Column="1" Content="添加文件" Click="AddFile_Click" VerticalAlignment="Bottom" Margin="0,0,10,0"/><Button Grid.Column="2" Content="连接所选音响" Click="ConnectSpeakerGroup_Click" Style="{StaticResource PrimaryButton}" VerticalAlignment="Bottom"/></Grid></Border>
     <ItemsControl ItemsSource="{Binding Outputs}"><ItemsControl.ItemTemplate><DataTemplate>
-     <Border Padding="20" Margin="0,0,0,12"><Border.Style><Style TargetType="Border" BasedOn="{StaticResource Card}"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsPhysical}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding InGroup}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></DataTrigger></Style.Triggers></Style></Border.Style>
+     <Border Padding="16" Margin="0,0,0,8"><Border.Style><Style TargetType="Border" BasedOn="{StaticResource Card}"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsPhysical}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding InGroup}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></DataTrigger></Style.Triggers></Style></Border.Style>
       <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="146"/><ColumnDefinition Width="110"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
        <CheckBox IsChecked="{Binding InGroup}" VerticalAlignment="Center" Margin="0,0,16,0" AutomationProperties.Name="{Binding DeviceName}"><StackPanel><TextBlock Text="{Binding DeviceName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DeviceName}" FontWeight="SemiBold"/><TextBlock Text="加入音响组合" Style="{StaticResource Caption}" Margin="0,5,0,0"/></StackPanel></CheckBox>
        <StackPanel Grid.Column="1" Margin="0,0,16,0"><TextBlock Text="声道" Style="{StaticResource Caption}" Margin="0,0,0,7"/><ComboBox ItemsSource="{x:Static local:OutputPort.ChannelNames}" SelectedIndex="{Binding ChannelIndex,Mode=TwoWay}" AutomationProperties.Name="输出声道"/></StackPanel>
@@ -122,7 +119,7 @@
   <ScrollViewer Grid.Column="1" Grid.Row="2" x:Name="SettingsPage">
    <ScrollViewer.Style><Style TargetType="ScrollViewer" BasedOn="{StaticResource Page}"><Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=NavSettings}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></ScrollViewer.Style>
    <StackPanel>
-    <TextBlock Text="连接状态，一目了然。" FontSize="27" FontWeight="SemiBold"/><TextBlock Text="没有声音时，从虚拟声卡、游戏输入和本地播放设备开始检查。" Style="{StaticResource Caption}" Margin="0,8,0,16"/>
+    <TextBlock Text="设备与诊断" FontSize="25" FontWeight="SemiBold"/><TextBlock Text="没有声音时，从虚拟声卡、游戏输入和本地播放设备开始检查。" Style="{StaticResource Caption}" Margin="0,8,0,16"/>
     <Border Style="{StaticResource Card}" Margin="0,0,0,16"><StackPanel><DockPanel><Button DockPanel.Dock="Right" Content="下载 VB-CABLE ↗" Click="OpenCableSite_Click"/><TextBlock Text="虚拟声卡" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/></DockPanel><TextBlock Text="{Binding CableStatusText}" Style="{StaticResource Caption}" Margin="0,12,0,0"/></StackPanel></Border>
     <Border Style="{StaticResource Card}" Margin="0,0,0,16"><Expander x:Name="GameMicPanel" Header="游戏麦克风 · 实时检查" IsExpanded="True"><StackPanel Margin="0,16,0,0"><TextBlock x:Name="GameMicResult" Text="正在读取录音设备…" TextWrapping="Wrap" LineHeight="24"/><WrapPanel Margin="0,16,0,0"><Button Content="录音设备设置" Click="OpenRecordingSettings_Click"/><Button Content="系统声音" Click="OpenSoundSettings_Click" Margin="10,0,0,0"/><Button Content="刷新状态" Click="Refresh_Click" Margin="10,0,0,0"/></WrapPanel></StackPanel></Expander></Border>
     <Border Style="{StaticResource Card}" Margin="0,0,0,16"><StackPanel><TextBlock Text="各输出设备的转发音量" Style="{StaticResource SectionTitle}"/><TextBlock Text="只调整Hushen工具箱转发的声音，原应用直接播放的音量仍由原应用控制。" Style="{StaticResource Caption}" Margin="0,8,0,12"/><ItemsControl ItemsSource="{Binding Outputs}"><ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="200"/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions><TextBlock Text="{Binding DeviceName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,20,0"/><Slider Grid.Column="1" Value="{Binding Gain,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Available}"/><TextBlock Grid.Column="2" Text="{Binding Gain,StringFormat={}{0:0}%}" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Caption}"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border>

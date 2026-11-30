@@ -309,7 +309,7 @@ public partial class MainWindow : Window
             float voice = _sendMicId == null ? 0 : meters.SourcePeaks.GetValueOrDefault(_sendMicId);
             SendLevelsText.Text = $"音乐输入 {music * 100:0.0}% · 人声输入 {voice * 100:0.0}%";
         }
-        else SendLevelsText.Text = "人声与音乐同时输出，游戏扬声器选择耳机";
+        else SendLevelsText.Text = "连接后显示音乐与人声电平";
         foreach (var r in _vm.Sources)
             r.Meter = 100 * Math.Max(r.App?.Peak ?? 0, meters.SourcePeaks.GetValueOrDefault(r.Id));
     }
@@ -424,7 +424,7 @@ public partial class MainWindow : Window
         Process.Start(new ProcessStartInfo("control.exe", "mmsys.cpl,,1") { UseShellExecute = true });
     private void OpenCableSite_Click(object sender, RoutedEventArgs e) => Open("https://vb-audio.com/Cable/");
     private void ShowHelp_Click(object sender, RoutedEventArgs e) => MessageBox.Show(this,
-        "正在播放的应用会自动出现，初始勾选表示 Windows 当前的播放设备。\n\n在「声音分配」的应用卡片中勾选多个设备即可同时播放。取消最后一个输出口会使该应用静音，点击「恢复系统播放」可恢复原设置。\n\n要给队友听，把音乐和实体麦克风都连接到同一个游戏麦克风。使用 VB-CABLE 时，Hushen工具箱输出到 CABLE Input，游戏麦克风选择 CABLE Output。游戏音效只选自己的耳机或音响。\n\n转发音量控制Hushen工具箱生成的副本，应用原声音量在原软件中调节。浏览器按照应用显示，多个标签页可能一起被捕获。", "Hushen工具箱 · 使用指南");
+        "正在播放的应用会自动出现，初始勾选表示 Windows 当前的播放设备。\n\n在「声音路由」的应用卡片中勾选多个设备即可同时播放。取消最后一个输出口会使该应用静音，点击「恢复系统播放」可恢复原设置。\n\n要给队友听，把音乐和实体麦克风都连接到同一个游戏麦克风。使用 VB-CABLE 时，Hushen工具箱输出到 CABLE Input，游戏麦克风选择 CABLE Output。游戏音效只选自己的耳机或音响。\n\n转发音量控制Hushen工具箱生成的副本，应用原声音量在原软件中调节。浏览器按照应用显示，多个标签页可能一起被捕获。", "Hushen工具箱 · 使用指南");
 
     private async void WindowClosing(object? sender, CancelEventArgs e)
     {
