@@ -7,22 +7,21 @@ namespace AudioRouter;
 internal static class SoundBridgeTheme
 {
     private static readonly string SettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "华声", "theme.txt");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Hushen工具箱", "theme.txt");
 
     internal static string Load()
     {
         try
         {
-            string path = File.Exists(SettingsPath) ? SettingsPath : Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "声桥", "theme.txt");
+            string path = SettingsPath;
             if (File.Exists(path))
             {
                 var value = File.ReadAllText(path).Trim();
-                if (value is "水墨" or "黑夜" or "青瓷") return value;
+                if (value is "晨雾" or "水墨" or "黑夜" or "青瓷") return value;
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        return "水墨";
+        return "晨雾";
     }
 
     internal static void Apply(string name)

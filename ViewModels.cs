@@ -49,6 +49,8 @@ public sealed class SourceVm : Bindable
     public required string Id { get; init; }
     public required string Name { get; init; }
     public SourceKind Kind { get; init; }
+    public bool IsFile => Kind == SourceKind.File;
+    public string SourceGlyph => Kind == SourceKind.Microphone ? "\uE720" : Kind == SourceKind.File ? "\uE8D6" : "\uE714";
     public string? FilePath { get; init; }
     public string? DeviceId { get; init; }
     public AudioApplicationInfo? App { get; set; }

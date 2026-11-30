@@ -56,7 +56,7 @@ public partial class MainWindow : Window
             RefreshVoiceChoices();
             UpdateVoiceButtons();
             CheckOtherCableSources(apps);
-            if (GameMicPanel.IsExpanded)
+            if (NavSettings.IsChecked == true && GameMicPanel.IsExpanded)
             {
                 try { GameMicResult.Text = (await Task.Run(GameMicrophoneCheck.Read)).Describe(); }
                 catch (Exception ex) { GameMicResult.Text = "暂时无法读取录音设备 · " + ex.Message; }
@@ -90,7 +90,6 @@ public partial class MainWindow : Window
         _vm.CableStatusText = _vm.Outputs.Any(p => p.IsGame && p.Available)
             ? "将音乐应用和麦克风勾到同一个游戏麦克风列，在游戏里选择配对的录音设备（VB-CABLE 为 CABLE Output）。"
             : "游戏麦克风需要虚拟声卡。安装 VB-CABLE 后，此处会出现 CABLE Input。游戏的麦克风选择 CABLE Output。";
-        RebuildColumns();
         foreach (var row in _vm.Sources.ToArray())
         {
             if (row.Kind == SourceKind.Microphone && !devices.Any(d => d.Id == row.DeviceId))
@@ -123,38 +122,6 @@ public partial class MainWindow : Window
         }
         if (e.PropertyName == nameof(OutputPort.Gain)) _router.Engine.SetOutputGain(port.Id, (float)(port.Gain / 100));
     };
-
-    private void RebuildColumns()
-    {
-        while (Matrix.Columns.Count > 2) Matrix.Columns.RemoveAt(2);
-        for (int i = 0; i < _vm.Outputs.Count; i++)
-        {
-            var port = _vm.Outputs[i];
-            var header = new StackPanel { ToolTip = port.DeviceName };
-            header.Children.Add(new TextBlock { Text = port.Label, FontWeight = FontWeights.SemiBold });
-            header.Children.Add(new TextBlock { Text = port.DeviceName, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis });
-            var toggle = new FrameworkElementFactory(typeof(CheckBox));
-            toggle.SetValue(FrameworkElement.StyleProperty, FindResource("RouteCheck"));
-            toggle.SetValue(UIElement.IsEnabledProperty, port.Available);
-            toggle.SetValue(AutomationProperties.NameProperty, "连接 " + port.DeviceName);
-            toggle.SetValue(FrameworkElement.ToolTipProperty, port.Available ? port.DeviceName : "安装虚拟声卡后可用");
-            toggle.SetBinding(CheckBox.IsCheckedProperty, new Binding($"Ports[{i}].Connected")
-                { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
-            Matrix.Columns.Add(new DataGridTemplateColumn { Header = header, MinWidth = 129, Width = new DataGridLength(1, DataGridLengthUnitType.Star),
-                CellTemplate = new DataTemplate { VisualTree = toggle } });
-        }
-        var remove = new FrameworkElementFactory(typeof(Button));
-        remove.SetValue(ContentControl.ContentProperty, "移除");
-        remove.SetValue(FrameworkElement.StyleProperty, FindResource("QuietButton"));
-        remove.SetValue(FrameworkElement.ToolTipProperty, "移除音频文件");
-        remove.AddHandler(Button.ClickEvent, new RoutedEventHandler(RemoveFile_Click));
-        var style = new Style(typeof(DataGridCell));
-        style.Triggers.Add(new DataTrigger { Binding = new Binding("Kind"), Value = SourceKind.Process,
-            Setters = { new Setter(VisibilityProperty, Visibility.Hidden) } });
-        style.Triggers.Add(new DataTrigger { Binding = new Binding("Kind"), Value = SourceKind.Microphone,
-            Setters = { new Setter(VisibilityProperty, Visibility.Hidden) } });
-        Matrix.Columns.Add(new DataGridTemplateColumn { Width = 52, CellStyle = style, CellTemplate = new DataTemplate { VisualTree = remove } });
-    }
 
     private async Task UpdateAppsAsync(List<AudioApplicationInfo> apps)
     {
@@ -334,6 +301,8 @@ public partial class MainWindow : Window
                 $"{level} · {_otherCableApps} 也在虚拟线上播放，可在该应用中把输出改为耳机";
         }
         var meters = _router.Engine.GetMeters();
+        MusicInputMeter.Value = 100 * (_sendMusicId == null ? 0 : meters.SourcePeaks.GetValueOrDefault(_sendMusicId));
+        VoiceInputMeter.Value = 100 * (_sendMicId == null ? 0 : meters.SourcePeaks.GetValueOrDefault(_sendMicId));
         if (_inputBound)
         {
             float music = _sendMusicId == null ? 0 : meters.SourcePeaks.GetValueOrDefault(_sendMusicId);
@@ -356,7 +325,7 @@ public partial class MainWindow : Window
     private async void ConnectSpeakerGroup_Click(object sender, RoutedEventArgs e) => await RunActionAsync(async () =>
     {
         if (ShareSourcePicker.SelectedItem is not SourceVm source)
-            throw new InvalidOperationException("请先在上方选择应用或音频文件。");
+            throw new InvalidOperationException("请先选择应用或音频文件。");
         var group = _vm.Outputs.Where(p => p.IsPhysical && p.InGroup).ToList();
         if (group.Count == 0) throw new InvalidOperationException("请先勾选分组中的音响。");
         SetChecks(source, Selected(source).Select(p => p.Id).Concat(group.Select(p => p.Id)).ToArray());
@@ -455,7 +424,7 @@ public partial class MainWindow : Window
         Process.Start(new ProcessStartInfo("control.exe", "mmsys.cpl,,1") { UseShellExecute = true });
     private void OpenCableSite_Click(object sender, RoutedEventArgs e) => Open("https://vb-audio.com/Cable/");
     private void ShowHelp_Click(object sender, RoutedEventArgs e) => MessageBox.Show(this,
-        "正在播放的应用会自动出现，初始勾选表示 Windows 当前的播放设备。\n\n同一行勾选多个设备即可同时播放。取消最后一个输出口会使该应用静音，点击「恢复系统播放」可恢复原设置。\n\n要给队友听，把音乐和实体麦克风都勾到同一个游戏麦克风列。使用 VB-CABLE 时，华声输出到 CABLE Input，游戏麦克风选择 CABLE Output。游戏音效的那一行只选自己的设备。\n\n转发音量控制华声生成的副本，应用原声音量在原软件中调节。浏览器按照应用显示，多个标签页可能一起被捕获。", "华声 · 使用指南");
+        "正在播放的应用会自动出现，初始勾选表示 Windows 当前的播放设备。\n\n在「声音分配」的应用卡片中勾选多个设备即可同时播放。取消最后一个输出口会使该应用静音，点击「恢复系统播放」可恢复原设置。\n\n要给队友听，把音乐和实体麦克风都连接到同一个游戏麦克风。使用 VB-CABLE 时，Hushen工具箱输出到 CABLE Input，游戏麦克风选择 CABLE Output。游戏音效只选自己的耳机或音响。\n\n转发音量控制Hushen工具箱生成的副本，应用原声音量在原软件中调节。浏览器按照应用显示，多个标签页可能一起被捕获。", "Hushen工具箱 · 使用指南");
 
     private async void WindowClosing(object? sender, CancelEventArgs e)
     {

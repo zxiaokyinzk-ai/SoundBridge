@@ -196,6 +196,7 @@ public partial class MainWindow
     {
         bool sharing = _inputBound || _quickRoutes.Count != 0;
         ConnectGameButton.Content = sharing ? "断开游戏麦" : GameInputBinding.HasRestorePoint ? "恢复系统话筒" : "连接游戏麦";
+        ConnectionBadge.Text = sharing ? "正在分享 · 人声与音乐独立混音" : "尚未连接";
         ShareSourcePicker.IsEnabled = !sharing;
         var mic = (VoiceMicPicker.SelectedItem as MicChoice)?.Row;
         var monitor = MonitorDevicePicker.SelectedItem as AudioDeviceInfo;

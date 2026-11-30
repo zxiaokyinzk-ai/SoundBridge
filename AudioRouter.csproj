@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>华声</AssemblyName>
+    <AssemblyName>Hushen工具箱</AssemblyName>
     <ApplicationIcon>SoundBridge.ico</ApplicationIcon>
     <RootNamespace>AudioRouter</RootNamespace>
     <Platforms>x64</Platforms>

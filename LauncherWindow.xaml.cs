@@ -12,7 +12,7 @@ public partial class LauncherWindow : Window
     {
         var mixer = new MainWindow();
         Application.Current.MainWindow = mixer;
-        mixer.GameMicPanel.IsExpanded = inspect;
+        if (inspect) mixer.ShowConnectionCheck();
         mixer.Show();
         Close();
     }

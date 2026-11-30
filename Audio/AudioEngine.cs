@@ -73,7 +73,7 @@ public sealed class AudioEngine : IAsyncDisposable
             ValidateGain(source.Gain);
             if (source.DestinationIds.Any(id => !ids.Contains(id))) throw new ArgumentException($"{source.Name} 的输出通道不存在。");
             if (source.Kind == SourceKind.Process && (source.ProcessId == 0 || source.ProcessId == Environment.ProcessId))
-                throw new ArgumentException("请选择有效的外部应用，不能捕获华声自身。");
+                throw new ArgumentException("请选择有效的外部应用，不能捕获Hushen工具箱自身。");
         }
         foreach (var output in outputs)
         {
