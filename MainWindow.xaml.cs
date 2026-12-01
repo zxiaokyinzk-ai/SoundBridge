@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _vm;
         _layoutReady = true;
+        InitializeMixPreferences();
         SourceInitialized += (_, _) => InitializeShortcuts();
         Closed += (_, _) => DisposeShortcuts();
         Loaded += async (_, _) =>
@@ -323,6 +324,7 @@ public partial class MainWindow : Window
                 $"{level} · {_otherCableApps} 也在虚拟线上播放，可在该应用中把输出改为耳机";
         }
         var meters = _router.Engine.GetMeters();
+        UpdateDucking(_sendMicId == null ? 0 : meters.SourcePeaks.GetValueOrDefault(_sendMicId));
         MusicInputMeter.Value = 100 * (_sendMusicId == null ? 0 : meters.SourcePeaks.GetValueOrDefault(_sendMusicId));
         VoiceInputMeter.Value = 100 * (_sendMicId == null ? 0 : meters.SourcePeaks.GetValueOrDefault(_sendMicId));
         if (_inputBound)
@@ -396,7 +398,7 @@ public partial class MainWindow : Window
         catch (Exception ex) { _vm.StatusText = "保存失败 · " + ex.Message; }
     }
 
-    private RoutingPreset BuildPreset() => new RoutingPreset { Version = 4,
+    private RoutingPreset BuildPreset() => new RoutingPreset { Version = 5, Mix = ReadMixPreferences(),
                 Outputs = _vm.Outputs.Where(p => p.Available).Select(p => new PresetOutput(p.Id, p.Id, p.Gain, p.ChannelIndex, p.DelayMs, p.InGroup)).ToList(),
                 Sources = _vm.Sources.Where(s => s.Managed || s.Kind == SourceKind.File).Select(s => new PresetSource(s.Name, s.Kind,
                     s.App?.ProcessName, s.DeviceId, s.FilePath, s.Gain, s.Muted, false, false, false, Selected(s).Select(p => p.Id).ToList(), s.Loop)).ToList() };
@@ -410,7 +412,7 @@ public partial class MainWindow : Window
 
     private async Task ApplyPresetAsync(RoutingPreset? preset)
     {
-        if (preset == null || preset.Version is < 1 or > 4 || preset.Outputs == null || preset.Sources == null)
+        if (preset == null || preset.Version is < 1 or > 5 || preset.Outputs == null || preset.Sources == null)
             throw new InvalidDataException("无法识别该方案。");
         await ReleaseAllAsync();
         if (_vm.Sources.Any(r => r.Managed)) return;
@@ -427,6 +429,7 @@ public partial class MainWindow : Window
             }
         }
         _removedFile = null; _vm.CanUndoRemove = false;
+        if (preset.Mix != null) ApplyMixPreferences(preset.Mix);
         int skipped = 0;
         var warnings = new List<string>();
         foreach (var s in preset.Sources)
@@ -489,6 +492,7 @@ public partial class MainWindow : Window
         _closing = true;
         _scan.Stop();
         _meters.Stop();
+        SaveMixPreferences();
         // Yield past the initial WPF Closing event before closing a second time.
         await Dispatcher.Yield();
         await RunActionAsync(ReleaseAllAsync);

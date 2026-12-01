@@ -162,6 +162,7 @@ public partial class MainWindow
         }
         _inputBound = false;
         _sharedMusicMuted = false;
+        _ducking.Reset(); _duckMultiplier = 1;
         if (_sendMusicId != null && _sendCableId != null)
             _router.Engine.SetRouteGain(_sendMusicId, _sendCableId, _previousMusicRouteGain);
         _sendMusicId = null;
@@ -251,6 +252,7 @@ public partial class MainWindow
 
     private void MonitorVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
+        if (_layoutReady) QueueMixSave();
         if (VoiceMicPicker?.SelectedItem is MicChoice { Row: { } row } && MonitorDevicePicker?.SelectedItem is AudioDeviceInfo monitor)
             _router.Engine.SetRouteGain(row.Id, monitor.Id, (float)e.NewValue / 100);
     }
@@ -258,14 +260,13 @@ public partial class MainWindow
     private void ApplyMonitorVolume(SourceVm row)
     {
         if (row.Id == _sendMusicId && _sendCableId != null)
-            _router.Engine.SetRouteGain(row.Id, _sendCableId, (_sharedMusicMuted ? 0 : (float)MusicSendVolume.Value / 100));
+            ApplyShareMusicGain();
         if (row.Kind == SourceKind.Microphone && VoiceMicPicker.SelectedItem is MicChoice choice && choice.Row == row
             && MonitorDevicePicker.SelectedItem is AudioDeviceInfo monitor)
             _router.Engine.SetRouteGain(row.Id, monitor.Id, (float)MonitorVolume.Value / 100);
     }
     private void MusicSendVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_sendMusicId != null && _sendCableId != null)
-            _router.Engine.SetRouteGain(_sendMusicId, _sendCableId, (_sharedMusicMuted ? 0 : (float)e.NewValue / 100));
+        if (_layoutReady) { ApplyShareMusicGain(); QueueMixSave(); }
     }
 }

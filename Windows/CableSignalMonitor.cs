@@ -10,6 +10,7 @@ internal sealed class CableSignalMonitor : IAsyncDisposable
     private readonly MMDevice _device;
     private readonly WasapiRecorder _recorder;
     private long _lastPacket;
+    private long _lastSignal;
     private int _peakBits;
 
     private CableSignalMonitor(MMDevice device)
@@ -23,6 +24,7 @@ internal sealed class CableSignalMonitor : IAsyncDisposable
             if (!flags.HasFlag(AudioClientBufferFlags.Silent))
                 foreach (float sample in MemoryMarshal.Cast<byte, float>(data)) peak = Math.Max(peak, Math.Abs(sample));
             Interlocked.Exchange(ref _lastPacket, Environment.TickCount64);
+            if (peak > .00001f) Interlocked.Exchange(ref _lastSignal, Environment.TickCount64);
             int bits = BitConverter.SingleToInt32Bits(peak);
             int previous = Volatile.Read(ref _peakBits);
             while (bits > previous)
@@ -59,6 +61,7 @@ internal sealed class CableSignalMonitor : IAsyncDisposable
         float peak = BitConverter.Int32BitsToSingle(Interlocked.Exchange(ref _peakBits, 0));
         return peak <= 0.00001f ? "CABLE Output · 当前静音" : $"CABLE Output · 收到混音  {20 * Math.Log10(peak):0} dBFS";
     }
+    internal bool HasRecentSignal => Interlocked.Read(ref _lastSignal) != 0 && Environment.TickCount64 - Interlocked.Read(ref _lastSignal) < 1500;
 
     public async ValueTask DisposeAsync()
     {

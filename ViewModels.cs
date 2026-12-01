@@ -111,7 +111,10 @@ public sealed class RoutingPreset
     public int Version { get; set; } = 1;
     public List<PresetOutput> Outputs { get; set; } = [];
     public List<PresetSource> Sources { get; set; } = [];
+    public MixPreferences? Mix { get; set; }
 }
+public sealed record MixPreferences(bool AutoDucking = false, double ThresholdDb = -35, double RemainingPercent = 30,
+    double MusicVolume = 25, double MonitorVolume = 35);
 public sealed record PresetOutput(string Id, string? DeviceId, double Gain,
     int ChannelIndex = 0, int DelayMs = 0, bool InGroup = false);
 public sealed record PresetSource(string Name, SourceKind Kind, string? ProcessName, string? DeviceId, string? FilePath,

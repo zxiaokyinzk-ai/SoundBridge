@@ -57,7 +57,7 @@ public partial class MainWindow
         if (!_vm.Sources.Any(s => s.Id == _sendMusicId))
         { _vm.StatusText = "音乐来源已退出，可断开游戏麦后重新选择来源。"; return; }
         _sharedMusicMuted = !_sharedMusicMuted;
-        _router.Engine.SetRouteGain(_sendMusicId, _sendCableId, _sharedMusicMuted ? 0 : (float)MusicSendVolume.Value / 100);
+        ApplyShareMusicGain();
         UpdateVoiceButtons();
         _vm.StatusText = _sharedMusicMuted ? "分享音乐已静音，人声和本地收听保持不变。" : "已恢复分享音乐。";
     }
