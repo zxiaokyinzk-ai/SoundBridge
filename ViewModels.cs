@@ -73,8 +73,18 @@ public sealed class SourceVm : Bindable
     public double Gain { get => _gain; set => Set(ref _gain, Math.Clamp(value, 0, 100)); }
     private bool _muted;
     public bool Muted { get => _muted; set => Set(ref _muted, value); }
+    private bool _loop = true, _filePlaying;
+    private string _filePlaybackText = "选择输出设备后开始播放";
+    private double _fileProgress;
+    public static string[] PlaybackModes { get; } = ["单次播放", "循环播放"];
+    public bool Loop { get => _loop; set { if (Set(ref _loop, value)) Notify(nameof(PlaybackMode)); } }
+    public int PlaybackMode { get => Loop ? 1 : 0; set => Loop = value == 1; }
+    public bool FilePlaying { get => _filePlaying; set { if (Set(ref _filePlaying, value)) Notify(nameof(FilePlayLabel)); } }
+    public string FilePlayLabel => FilePlaying ? "从头重播" : "播放";
+    public string FilePlaybackText { get => _filePlaybackText; set => Set(ref _filePlaybackText, value); }
+    public double FileProgress { get => _fileProgress; set => Set(ref _fileProgress, value); }
     public SourceConfig Config() => new() { Id = Id, Name = Name, Kind = Kind, ProcessId = (uint)(App?.ProcessId ?? 0),
-        DeviceId = DeviceId, FilePath = FilePath, Gain = (float)(Gain / 100), Muted = Muted, Loop = Kind == SourceKind.File };
+        DeviceId = DeviceId, FilePath = FilePath, Gain = (float)(Gain / 100), Muted = Muted, Loop = IsFile && Loop };
 }
 
 public sealed class MainViewModel : Bindable
@@ -105,4 +115,4 @@ public sealed class RoutingPreset
 public sealed record PresetOutput(string Id, string? DeviceId, double Gain,
     int ChannelIndex = 0, int DelayMs = 0, bool InGroup = false);
 public sealed record PresetSource(string Name, SourceKind Kind, string? ProcessName, string? DeviceId, string? FilePath,
-    double Gain, bool Muted, bool ToHeadphones, bool ToSpeakers, bool ToGame, List<string>? Endpoints = null);
+    double Gain, bool Muted, bool ToHeadphones, bool ToSpeakers, bool ToGame, List<string>? Endpoints = null, bool Loop = true);

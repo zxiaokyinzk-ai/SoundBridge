@@ -212,12 +212,17 @@ public partial class MainWindow
         bool needsRestore = GameInputBinding.HasRestorePoint;
         ConnectionTitle.Text = _sendMicId != null ? "音乐 + 人声  →  游戏麦克风" : sharing ? "音乐  →  游戏麦克风" : "选择来源，准备分享";
         bool musicPresent = _sendMusicId != null && _vm.Sources.Any(s => s.Id == _sendMusicId);
+        var sharedFile = _router.Engine.GetFilePlayback(_sendMusicId ?? "");
+        bool fileIdle = sharedFile is { Playing: false };
+
         ConnectionBadge.Text = sharing ? (!musicPresent ? (_sendMicId != null ? "音乐来源已退出 · 人声继续发送" : "音乐来源已退出，可断开后选择其他来源") :
             _sharedMusicMuted ? (_sendMicId != null ? "分享音乐已静音 · 人声继续发送" : "分享音乐已静音 · 当前未发送人声") :
             _sendMicId != null ? "音乐与人声正在发送 · 本地收听独立控制" : "仅发送音乐 · 当前未发送人声") :
             needsRestore ? "检测到上次的录音设置，可以先恢复。" : !readyCable ? "虚拟声卡尚未就绪，点击右侧按钮检查。" :
             source == null ? "先选择正在播放的应用，或添加一个音频文件。" : MonitorDevicePicker.SelectedItem == null ? "请选择自己的耳机或音响。" :
             source.App?.IsActive == false ? "该应用已暂停，开始播放后即可连接。" : "已准备好，连接后在游戏里选择 CABLE Output。";
+        if (sharing && fileIdle)
+            ConnectionBadge.Text = (sharedFile!.Completed ? "文件已播放完" : "文件已停止") + (_sendMicId != null ? " · 人声继续发送" : " · 可从头重播");
         if (!sharing && !needsRestore && !readyCable) ConnectGameButton.Content = "检查虚拟声卡";
         ConnectGameButton.IsEnabled = sharing || needsRestore || !readyCable || (source != null && MonitorDevicePicker.SelectedItem != null && source.App?.IsActive != false);
         ConnectGameButton.Style = (Style)FindResource(sharing ? "ActiveButton" : "PrimaryButton");
@@ -225,6 +230,8 @@ public partial class MainWindow
         ShareMusicMuteButton.Content = _sharedMusicMuted ? "恢复分享音乐" : "静音分享音乐";
         ShareMusicMuteButton.Style = (Style)FindResource(_sharedMusicMuted ? "ActiveButton" : typeof(Button));
         MusicSendState.Text = _inputBound && !musicPresent ? "来源已退出 · 断开后可重新选择" : _sharedMusicMuted ? "已静音 · 对方暂时听不到音乐" : _inputBound ? "音乐发送通路已连接 · Ctrl+Alt+M 静音" : "只影响对方听到的音乐";
+        if (_inputBound && fileIdle) MusicSendState.Text = "文件已停止出声 · 可播放 / 从头重播";
+        if (source?.IsFile == true && !_sharedMusicMuted) MusicSendState.Text = source.FilePlaybackText;
         ShareSourcePicker.IsEnabled = !sharing;
         ShareSourcePicker.ToolTip = sharing ? "分享中需先断开游戏麦，再更换来源。输出设备页可独立选择其他来源。" : "选择要分享的应用或文件";
         var mic = (VoiceMicPicker.SelectedItem as MicChoice)?.Row;

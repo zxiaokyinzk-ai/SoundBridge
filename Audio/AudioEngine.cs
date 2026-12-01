@@ -116,6 +116,7 @@ public sealed class AudioEngine : IAsyncDisposable
             foreach (var id in config.DestinationIds) SetRoute(config.Id, id, true);
             SetSourceGain(config.Id, config.Gain);
             SetSourceMuted(config.Id, config.Muted);
+            source.SetFileLoop(config.Loop);
             if (fresh) source.Start();
             Volatile.Write(ref _running, true);
         }
@@ -161,6 +162,10 @@ public sealed class AudioEngine : IAsyncDisposable
 
     public void SetSourceGain(string id, float gain) { ValidateGain(gain); if (_sources.TryGetValue(id, out var s)) Volatile.Write(ref s.Controls.Gain, gain); }
     public void SetSourceMuted(string id, bool muted) { if (_sources.TryGetValue(id, out var s)) Volatile.Write(ref s.Controls.Muted, muted); }
+    public FilePlaybackSnapshot? GetFilePlayback(string id) => _sources.TryGetValue(id, out var source) ? source.FilePlayback : null;
+    public bool RestartFile(string id) => _sources.TryGetValue(id, out var source) && source.RestartFile();
+    public bool StopFile(string id) => _sources.TryGetValue(id, out var source) && source.StopFile();
+    public bool SetFileLoop(string id, bool loop) => _sources.TryGetValue(id, out var source) && source.SetFileLoop(loop);
     public float GetRouteGain(string sourceId, string outputId) =>
         _sources.TryGetValue(sourceId, out var source) && source.Branches.TryGetValue(outputId, out var branch)
             ? Volatile.Read(ref branch.Gain) : 1f;
@@ -293,7 +298,7 @@ public sealed class AudioEngine : IAsyncDisposable
         private MMDevice? _device;
         private WasapiRecorder? _recorder;
         private AudioFileReader? _reader;
-        private ISampleProvider? _fileProvider;
+        private FilePlaybackState? _filePlayback;
         private readonly CancellationTokenSource _cancellation = new();
         private Task? _filePump;
         private bool _disposed;
@@ -307,7 +312,11 @@ public sealed class AudioEngine : IAsyncDisposable
                     if (string.IsNullOrWhiteSpace(config.FilePath) || !System.IO.File.Exists(config.FilePath))
                         throw new System.IO.FileNotFoundException($"找不到音频文件：{config.FilePath}");
                     _reader = new AudioFileReader(config.FilePath);
-                    _fileProvider = ToStereo48K(_reader);
+                    _filePlayback = new(_reader, config.Loop, Publish, ClearFileQueues, () =>
+                    {
+                        Volatile.Write(ref Controls.Peak, 0);
+                        completed(config.Id);
+                    });
                     break;
                 case SourceKind.Process:
                     if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348))
@@ -362,6 +371,17 @@ public sealed class AudioEngine : IAsyncDisposable
             else _recorder!.StartRecording();
         }
 
+        internal FilePlaybackSnapshot? FilePlayback => _filePlayback?.Snapshot;
+        internal bool RestartFile() => _filePlayback?.Restart() == true;
+        internal bool StopFile() => _filePlayback?.Stop() == true;
+        internal bool SetFileLoop(bool loop) => _filePlayback?.SetLoop(loop) == true;
+
+        private void ClearFileQueues()
+        {
+            foreach (var branch in Branches.Values) branch.Buffer.Clear();
+            Volatile.Write(ref Controls.Peak, 0);
+        }
+
         private void Publish(ReadOnlySpan<float> data)
         {
             float peak = 0;
@@ -373,36 +393,9 @@ public sealed class AudioEngine : IAsyncDisposable
 
         private async Task PumpFileAsync()
         {
-            var samples = new float[960]; // 10 ms of stereo audio.
-            var clock = Stopwatch.StartNew();
-            long framesSent = 0;
             try
             {
-                while (!_cancellation.IsCancellationRequested)
-                {
-                    var count = _fileProvider!.Read(samples);
-                    if (count == 0)
-                    {
-                        if (config.Loop && _reader!.Length > 0)
-                        {
-                            _reader.Position = 0;
-                            _fileProvider = ToStereo48K(_reader);
-                            count = _fileProvider.Read(samples);
-                        }
-                        if (count == 0)
-                        {
-                            Volatile.Write(ref Controls.Peak, 0);
-                            completed(config.Id);
-                            break;
-                        }
-                    }
-                    Publish(samples.AsSpan(0, count));
-                    framesSent += count / 2;
-                    var delay = framesSent * 1000d / 48_000 - clock.Elapsed.TotalMilliseconds;
-                    if (delay > 0) await Task.Delay(TimeSpan.FromMilliseconds(delay), _cancellation.Token).ConfigureAwait(false);
-                    // Avoid flooding queues after a suspended process or sleeping computer.
-                    if (delay < -200) { clock.Restart(); framesSent = 0; }
-                }
+                await _filePlayback!.RunAsync(_cancellation.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (_cancellation.IsCancellationRequested) { }
             catch (Exception ex) { error($"{config.Name} 播放失败：{ex.Message}"); }
@@ -411,6 +404,7 @@ public sealed class AudioEngine : IAsyncDisposable
         public async ValueTask DisposeAsync()
         {
             _disposed = true;
+            _filePlayback?.BeginDispose();
             await _cancellation.CancelAsync().ConfigureAwait(false);
             try
             {
@@ -420,6 +414,7 @@ public sealed class AudioEngine : IAsyncDisposable
             finally
             {
                 _reader?.Dispose();
+                _filePlayback?.DisposeWake();
                 _device?.Dispose();
                 _cancellation.Dispose();
                 Branches.Clear();

@@ -211,6 +211,7 @@ public partial class MainWindow : Window
         {
             if (e.PropertyName == nameof(SourceVm.Gain)) _router.Engine.SetSourceGain(row.Id, (float)(row.Gain / 100));
             if (e.PropertyName == nameof(SourceVm.Muted)) _router.Engine.SetSourceMuted(row.Id, row.Muted);
+            if (e.PropertyName == nameof(SourceVm.Loop) && row.IsFile) _router.Engine.SetFileLoop(row.Id, row.Loop);
         };
         if (row.Kind == SourceKind.Process)
             _vm.Sources.Insert(_vm.Sources.TakeWhile(s => s.Kind == SourceKind.Process).Count(), row);
@@ -278,7 +279,7 @@ public partial class MainWindow : Window
             }
             row.NativeNotice = await Task.Run(() => _router.ConnectAsync(config, app, outputs));
             ApplyMonitorVolume(row);
-            row.Managed = true;
+            row.Managed = row.Kind == SourceKind.Process || selected.Count > 0;
             row.Status = row.NativeNotice ?? (selected.Count == 0 ? "已断开所有输出" : "已连接 · " + string.Join("、", selected.Select(p => p.DeviceName)));
             _vm.StatusText = row.Name + " · " + row.Status;
         }
@@ -332,7 +333,10 @@ public partial class MainWindow : Window
         }
         else SendLevelsText.Text = "连接后显示音乐与人声电平";
         foreach (var r in _vm.Sources)
+        {
             r.Meter = 100 * Math.Max(r.App?.Peak ?? 0, meters.SourcePeaks.GetValueOrDefault(r.Id));
+            if (r.IsFile) UpdateFilePlayback(r);
+        }
     }
 
     private async Task RunActionAsync(Func<Task> action)
@@ -385,65 +389,70 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            var preset = new RoutingPreset { Version = 3,
-                Outputs = _vm.Outputs.Where(p => p.Available).Select(p => new PresetOutput(p.Id, p.Id, p.Gain, p.ChannelIndex, p.DelayMs, p.InGroup)).ToList(),
-                Sources = _vm.Sources.Where(s => s.Managed || s.Kind == SourceKind.File).Select(s => new PresetSource(s.Name, s.Kind,
-                    s.App?.ProcessName, s.DeviceId, s.FilePath, s.Gain, s.Muted, false, false, false, Selected(s).Select(p => p.Id).ToList())).ToList() };
+            var preset = BuildPreset();
             File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true }));
             _vm.StatusText = "方案已保存";
         }
         catch (Exception ex) { _vm.StatusText = "保存失败 · " + ex.Message; }
     }
 
+    private RoutingPreset BuildPreset() => new RoutingPreset { Version = 4,
+                Outputs = _vm.Outputs.Where(p => p.Available).Select(p => new PresetOutput(p.Id, p.Id, p.Gain, p.ChannelIndex, p.DelayMs, p.InGroup)).ToList(),
+                Sources = _vm.Sources.Where(s => s.Managed || s.Kind == SourceKind.File).Select(s => new PresetSource(s.Name, s.Kind,
+                    s.App?.ProcessName, s.DeviceId, s.FilePath, s.Gain, s.Muted, false, false, false, Selected(s).Select(p => p.Id).ToList(), s.Loop)).ToList() };
+
     private async void LoadPreset_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Title = "载入并连接方案", Filter = "路由方案|*.json" };
         if (dialog.ShowDialog(this) != true) return;
-        await RunActionAsync(async () =>
+        await RunActionAsync(() => ApplyPresetAsync(JsonSerializer.Deserialize<RoutingPreset>(File.ReadAllText(dialog.FileName))));
+    }
+
+    private async Task ApplyPresetAsync(RoutingPreset? preset)
+    {
+        if (preset == null || preset.Version is < 1 or > 4 || preset.Outputs == null || preset.Sources == null)
+            throw new InvalidDataException("无法识别该方案。");
+        await ReleaseAllAsync();
+        if (_vm.Sources.Any(r => r.Managed)) return;
+        foreach (var r in _vm.Sources.Where(s => s.Kind == SourceKind.File).ToArray()) _vm.Sources.Remove(r);
+        foreach (var output in preset.Outputs)
         {
-            var preset = JsonSerializer.Deserialize<RoutingPreset>(File.ReadAllText(dialog.FileName));
-            if (preset == null || preset.Version is < 1 or > 3 || preset.Outputs == null || preset.Sources == null)
-                throw new InvalidDataException("无法识别该方案。");
-            await ReleaseAllAsync();
-            if (_vm.Sources.Any(r => r.Managed)) return;
-            foreach (var r in _vm.Sources.Where(s => s.Kind == SourceKind.File).ToArray()) _vm.Sources.Remove(r);
-            foreach (var output in preset.Outputs)
+            var port = _vm.Outputs.FirstOrDefault(p => p.Id == output.DeviceId);
+            if (port != null)
             {
-                var port = _vm.Outputs.FirstOrDefault(p => p.Id == output.DeviceId);
-                if (port != null)
-                {
-                    port.Gain = Math.Clamp(output.Gain, 0, 100);
-                    port.ChannelIndex = port.IsPhysical ? output.ChannelIndex : 0;
-                    port.DelayMs = port.IsPhysical ? Math.Clamp(output.DelayMs, 0, 500) : 0;
-                    port.InGroup = port.IsPhysical && output.InGroup;
-                }
+                port.Gain = Math.Clamp(output.Gain, 0, 100);
+                port.ChannelIndex = port.IsPhysical ? output.ChannelIndex : 0;
+                port.DelayMs = port.IsPhysical ? Math.Clamp(output.DelayMs, 0, 500) : 0;
+                port.InGroup = port.IsPhysical && output.InGroup;
             }
-            int skipped = 0;
-            var warnings = new List<string>();
-            foreach (var s in preset.Sources)
+        }
+        _removedFile = null; _vm.CanUndoRemove = false;
+        int skipped = 0;
+        var warnings = new List<string>();
+        foreach (var s in preset.Sources)
+        {
+            var row = s.Kind switch {
+                SourceKind.Process => _vm.Sources.FirstOrDefault(r => r.App?.ProcessName == s.ProcessName && r.Kind == SourceKind.Process),
+                SourceKind.Microphone => _vm.Sources.FirstOrDefault(r => r.DeviceId == s.DeviceId && r.Kind == SourceKind.Microphone),
+                _ => null
+            };
+            if (s.Kind == SourceKind.File && File.Exists(s.FilePath))
             {
-                var row = s.Kind switch {
-                    SourceKind.Process => _vm.Sources.FirstOrDefault(r => r.App?.ProcessName == s.ProcessName && r.Kind == SourceKind.Process),
-                    SourceKind.Microphone => _vm.Sources.FirstOrDefault(r => r.DeviceId == s.DeviceId && r.Kind == SourceKind.Microphone),
-                    _ => null
-                };
-                if (s.Kind == SourceKind.File && File.Exists(s.FilePath))
-                {
-                    row = new SourceVm { Id = Guid.NewGuid().ToString("N"), Kind = s.Kind, FilePath = s.FilePath, Name = s.Name };
-                    AddRow(row);
-                }
-                if (row == null) { skipped++; continue; }
-                var ids = preset.Version >= 2 ? s.Endpoints ?? [] :
-                    preset.Outputs.Where(p => (p.Id == "headphones" && s.ToHeadphones) || (p.Id == "speakers" && s.ToSpeakers) || (p.Id == "game" && s.ToGame))
-                        .Select(p => p.DeviceId).OfType<string>().ToList();
-                if (ids.Any(id => !_vm.Outputs.Any(p => p.Id == id && p.Available))) { skipped++; continue; }
-                row.Gain = s.Gain; row.Muted = s.Muted;
-                SetChecks(row, ids);
-                await ApplyRowAsync(row);
-                if (!row.Managed) warnings.Add(_vm.StatusText);
+                row = new SourceVm { Id = Guid.NewGuid().ToString("N"), Kind = s.Kind, FilePath = s.FilePath, Name = s.Name };
+                AddRow(row);
             }
-            _vm.StatusText = $"方案已载入 · 跳过 {skipped} 个不可用来源或设备" + (warnings.Count > 0 ? " · " + string.Join(" / ", warnings) : "");
-        });
+            if (row == null) { skipped++; continue; }
+            var ids = preset.Version >= 2 ? s.Endpoints ?? [] :
+                preset.Outputs.Where(p => (p.Id == "headphones" && s.ToHeadphones) || (p.Id == "speakers" && s.ToSpeakers) || (p.Id == "game" && s.ToGame))
+                    .Select(p => p.DeviceId).OfType<string>().ToList();
+            if (ids.Any(id => !_vm.Outputs.Any(p => p.Id == id && p.Available))) { skipped++; continue; }
+            row.Gain = s.Gain; row.Muted = s.Muted; row.Loop = s.Loop;
+            SetChecks(row, ids);
+            await ApplyRowAsync(row);
+            if (ids.Count > 0 && !row.Managed) warnings.Add(_vm.StatusText);
+        }
+        RefreshVoiceChoices();
+        _vm.StatusText = $"方案已载入 · 跳过 {skipped} 个不可用来源或设备" + (warnings.Count > 0 ? " · " + string.Join(" / ", warnings) : "");
     }
 
     private static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });

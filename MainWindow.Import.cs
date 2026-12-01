@@ -22,7 +22,7 @@ public partial class MainWindow
             foreach (var file in result.Files)
             {
                 if (!existing.Add(file)) continue;
-                var row = new SourceVm { Id = Guid.NewGuid().ToString("N"), Name = Path.GetFileName(file), Kind = SourceKind.File, FilePath = file, Status = "音频文件 · 选择输出设备后播放" };
+                var row = new SourceVm { Id = Guid.NewGuid().ToString("N"), Name = Path.GetFileName(file), Kind = SourceKind.File, FilePath = file, Loop = false, Status = "音频文件 · 选择输出设备后单次播放" };
                 AddRow(row); first ??= row; added++;
             }
             RefreshVoiceChoices();

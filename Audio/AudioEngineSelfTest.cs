@@ -54,6 +54,13 @@ public static class AudioEngineSelfTest
         var restoredPreset = System.Text.Json.JsonSerializer.Deserialize<RoutingPreset>(
             System.Text.Json.JsonSerializer.Serialize(newPreset))!;
         Assert(restoredPreset.Outputs.SequenceEqual(newPreset.Outputs), "Speaker calibration preset did not round-trip.");
+        var legacyFile = System.Text.Json.JsonSerializer.Deserialize<PresetSource>(
+            """{"Name":"legacy","Kind":2,"FilePath":"legacy.wav","Gain":100,"Muted":false,"ToHeadphones":false,"ToSpeakers":false,"ToGame":false}""")!;
+        Assert(legacyFile.Loop, "Legacy file schemes must preserve their previous looping behavior.");
+        var fileScheme = new RoutingPreset { Version = 4, Sources = [new("one-shot", SourceKind.File, null, null, "tone.wav", 65, false, false, false, false, [], false)] };
+        var restoredFileScheme = System.Text.Json.JsonSerializer.Deserialize<RoutingPreset>(System.Text.Json.JsonSerializer.Serialize(fileScheme))!;
+        Assert(!restoredFileScheme.Sources[0].Loop, "v4 single-play mode did not round-trip.");
+        results.Add("PASS legacy looping compatibility and v4 single-play scheme settings");
         results.Add("PASS stereo/left/right/mono mapping, exact stereo delay, delay reset and v2/v3 preset compatibility");
         var firstOutput = new RoutingMixer();
         var secondOutput = new RoutingMixer();

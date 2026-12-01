@@ -46,7 +46,7 @@ public partial class MainWindow
         if (_vm.Sources.Any(s => s.FilePath != null && string.Equals(Path.GetFullPath(s.FilePath), Path.GetFullPath(removed.FilePath!), StringComparison.OrdinalIgnoreCase)))
         { _vm.StatusText = "这个文件已在列表中，无需重复恢复。"; return; }
         AddRow(new SourceVm { Id = removed.Id, Name = removed.Name, Kind = removed.Kind, FilePath = removed.FilePath,
-            Gain = removed.Gain, Muted = removed.Muted, Status = "已恢复文件 · 选择输出设备后播放" });
+            Gain = removed.Gain, Muted = removed.Muted, Loop = removed.Loop, Status = "已恢复文件 · 选择输出设备后播放" });
         RefreshVoiceChoices();
         _vm.StatusText = "已恢复文件「" + removed.Name + "」，选择输出后再播放。";
     }
@@ -77,8 +77,17 @@ public partial class MainWindow
         _vm.StatusText = "已选择「" + source.Name + "」，确认麦克风和收听设备后即可连接。";
     }
 
+    private int _sourceKindFilter;
     private void FilterSources(object sender, FilterEventArgs e) => e.Accepted =
-        e.Item is SourceVm source && source.Name.Contains(SourceSearch?.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase);
+        e.Item is SourceVm source && source.Name.Contains(SourceSearch?.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase) &&
+        (_sourceKindFilter == 0 || source.Kind == (_sourceKindFilter switch { 1 => Audio.SourceKind.Process, 2 => Audio.SourceKind.File, _ => Audio.SourceKind.Microphone }));
+
+    private void SourceKindFilterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_layoutReady) return;
+        _sourceKindFilter = SourceKindFilter.SelectedIndex;
+        if (Resources["SourceView"] is CollectionViewSource view) view.View?.Refresh();
+    }
 
     private void SourceSearch_Changed(object sender, TextChangedEventArgs e)
     {
