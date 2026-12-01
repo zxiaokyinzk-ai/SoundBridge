@@ -14,6 +14,7 @@ public sealed class SourceConfig
     public bool Muted { get; set; }
     public bool Loop { get; set; }
     public List<string> DestinationIds { get; set; } = [];
+    public Dictionary<string, float> DestinationGains { get; set; } = [];
 }
 
 public sealed class OutputConfig

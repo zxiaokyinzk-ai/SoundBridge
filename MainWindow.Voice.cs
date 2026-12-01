@@ -90,7 +90,9 @@ public partial class MainWindow
         var cable = _devices.FirstOrDefault(d => VirtualCableCheck.IsStandard(d, false));
         var input = _devices.FirstOrDefault(d => VirtualCableCheck.IsStandard(d, true));
         if (cable == null || input == null) throw new InvalidOperationException("标准 VB-CABLE 播放/录音端口尚未全部可用，请在「设备与诊断」检查状态，已安装时无需重复下载。");
-        var mic = (VoiceMicPicker.SelectedItem as MicChoice)?.Row;
+        if (VoiceMicPicker.SelectedItem is not MicChoice chosenMic)
+            throw new InvalidOperationException("请选择实体麦克风，或明确选择「仅发送应用声音」。");
+        var mic = chosenMic.Row;
         if (source.App != null && GameMicrophoneCheck.IsDeltaForce(source.App.ProcessName))
             throw new InvalidOperationException("请选择音乐播放器作为分享来源。三角洲包含队友语音，应输出到耳机。");
         using (var enumerator = new NAudio.CoreAudioApi.MMDeviceEnumerator())
@@ -220,12 +222,12 @@ public partial class MainWindow
             _sharedMusicMuted ? (_sendMicId != null ? "分享音乐已静音 · 人声继续发送" : "分享音乐已静音 · 当前未发送人声") :
             _sendMicId != null ? "音乐与人声正在发送 · 本地收听独立控制" : "仅发送音乐 · 当前未发送人声") :
             needsRestore ? "检测到上次的录音设置，可以先恢复。" : !readyCable ? "虚拟声卡尚未就绪，点击右侧按钮检查。" :
-            source == null ? "先选择正在播放的应用，或添加一个音频文件。" : MonitorDevicePicker.SelectedItem == null ? "请选择自己的耳机或音响。" :
+            source == null ? "先选择正在播放的应用，或添加一个音频文件。" : VoiceMicPicker.SelectedItem == null ? "请选择实体麦，或仅发送应用声音。" : MonitorDevicePicker.SelectedItem == null ? "请选择自己的耳机或音响。" :
             source.App?.IsActive == false ? "该应用已暂停，开始播放后即可连接。" : "已准备好，连接后在游戏里选择 CABLE Output。";
         if (sharing && fileIdle)
             ConnectionBadge.Text = (sharedFile!.Completed ? "文件已播放完" : "文件已停止") + (_sendMicId != null ? " · 人声继续发送" : " · 可从头重播");
         if (!sharing && !needsRestore && !readyCable) ConnectGameButton.Content = "检查虚拟声卡";
-        ConnectGameButton.IsEnabled = sharing || needsRestore || !readyCable || (source != null && MonitorDevicePicker.SelectedItem != null && source.App?.IsActive != false);
+        ConnectGameButton.IsEnabled = sharing || needsRestore || !readyCable || (source != null && VoiceMicPicker.SelectedItem != null && MonitorDevicePicker.SelectedItem != null && source.App?.IsActive != false);
         ConnectGameButton.Style = (Style)FindResource(sharing ? "ActiveButton" : "PrimaryButton");
         ShareMusicMuteButton.IsEnabled = _inputBound && musicPresent;
         ShareMusicMuteButton.Content = _sharedMusicMuted ? "恢复分享音乐" : "静音分享音乐";
@@ -236,7 +238,7 @@ public partial class MainWindow
         ShareSourcePicker.IsEnabled = !sharing;
         ShareSourcePicker.ToolTip = sharing ? "分享中需先断开游戏麦，再更换来源。输出设备页可独立选择其他来源。" : "选择要分享的应用或文件";
         var mic = (VoiceMicPicker.SelectedItem as MicChoice)?.Row;
-        VoiceMixState.Text = mic == null ? "仅分享音乐" : "人声独立混入";
+        VoiceMixState.Text = VoiceMicPicker.SelectedItem == null ? "请选择麦克风" : mic == null ? "仅分享音乐" : "人声独立混入";
         VoiceMixHint.Text = mic == null ? "选择实体麦后，可同时发送说话声" : "调低音乐不会压低你的声音";
         var monitor = MonitorDevicePicker.SelectedItem as AudioDeviceInfo;
         bool audible = mic != null && Selected(mic).Any(p => p.Id == monitor?.Id);

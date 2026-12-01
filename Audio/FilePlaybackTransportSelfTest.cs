@@ -91,7 +91,12 @@ internal static class FilePlaybackTransportSelfTest
             }
             return ["PASS file single play, restart after EOF, live loop changes, isolated stop, idle timing and disposal command races"];
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            string expectedParent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
+            if (Directory.Exists(directory) && string.Equals(Directory.GetParent(Path.GetFullPath(directory))?.FullName.TrimEnd(Path.DirectorySeparatorChar), expectedParent, StringComparison.OrdinalIgnoreCase))
+                Directory.Delete(directory, true);
+        }
     }
 
     private static async Task Until(Func<bool> condition, string message)

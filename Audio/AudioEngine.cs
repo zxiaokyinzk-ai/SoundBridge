@@ -45,7 +45,11 @@ public sealed class AudioEngine : IAsyncDisposable
                     var source = new SourceRuntime(config, ReportError, id => SourceCompleted?.Invoke(this, id));
                     _sources[config.Id] = source;
                     foreach (var destination in config.DestinationIds.Distinct())
-                        source.Branches[destination] = _outputs[destination].Mixer.Add(config.Id, source.Controls);
+                    {
+                        var branch = _outputs[destination].Mixer.Add(config.Id, source.Controls);
+                        branch.Gain = config.DestinationGains.GetValueOrDefault(destination, 1);
+                        source.Branches[destination] = branch;
+                    }
                     await source.InitializeAsync().ConfigureAwait(false);
                 }
                 foreach (var output in _outputs.Values) output.Start();
@@ -71,6 +75,7 @@ public sealed class AudioEngine : IAsyncDisposable
         foreach (var source in sources)
         {
             ValidateGain(source.Gain);
+            foreach (float gain in source.DestinationGains.Values) ValidateGain(gain);
             if (source.DestinationIds.Any(id => !ids.Contains(id))) throw new ArgumentException($"{source.Name} 的输出通道不存在。");
             if (source.Kind == SourceKind.Process && (source.ProcessId == 0 || source.ProcessId == Environment.ProcessId))
                 throw new ArgumentException("请选择有效的外部应用，不能捕获Hushen工具箱自身。");
@@ -114,6 +119,8 @@ public sealed class AudioEngine : IAsyncDisposable
             }
             foreach (var id in source!.Branches.Keys.Except(config.DestinationIds).ToArray()) SetRoute(config.Id, id, false);
             foreach (var id in config.DestinationIds) SetRoute(config.Id, id, true);
+            foreach (var id in config.DestinationIds)
+                if (config.DestinationGains.TryGetValue(id, out float gain)) SetRouteGain(config.Id, id, gain);
             SetSourceGain(config.Id, config.Gain);
             SetSourceMuted(config.Id, config.Muted);
             source.SetFileLoop(config.Loop);

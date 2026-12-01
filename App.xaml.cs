@@ -42,7 +42,7 @@ public partial class App : Application
             try
             {
                 object result = e.Args[0] == "--self-test"
-                    ? new { Success = true, Tests = AudioEngineSelfTest.Run().Concat(await FilePlaybackTransportSelfTest.RunAsync()).Concat(VoiceDuckingSelfTest.Run()).ToList() }
+                    ? new { Success = true, Tests = AudioEngineSelfTest.Run().Concat(await FilePlaybackTransportSelfTest.RunAsync()).Concat(VoiceDuckingSelfTest.Run()).Concat(SceneStoreSelfTest.Run()).ToList() }
                     : new { Success = true, Windows = Environment.OSVersion.Version.ToString(), Devices = AudioDeviceService.GetDevices(), Applications = AudioDeviceService.GetApplications(), GameMicrophone = GameMicrophoneCheck.Read() };
                 File.WriteAllText(path, JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
                 Shutdown(0);

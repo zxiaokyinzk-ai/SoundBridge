@@ -118,4 +118,5 @@ public sealed record MixPreferences(bool AutoDucking = false, double ThresholdDb
 public sealed record PresetOutput(string Id, string? DeviceId, double Gain,
     int ChannelIndex = 0, int DelayMs = 0, bool InGroup = false);
 public sealed record PresetSource(string Name, SourceKind Kind, string? ProcessName, string? DeviceId, string? FilePath,
-    double Gain, bool Muted, bool ToHeadphones, bool ToSpeakers, bool ToGame, List<string>? Endpoints = null, bool Loop = true);
+    double Gain, bool Muted, bool ToHeadphones, bool ToSpeakers, bool ToGame, List<string>? Endpoints = null, bool Loop = true,
+    Dictionary<string, float>? RouteGains = null);

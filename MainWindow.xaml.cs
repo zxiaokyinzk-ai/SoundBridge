@@ -35,6 +35,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             await ScanAsync(true);
+            RefreshSceneCards();
             _scan.Start();
             _meters.Start();
         };
@@ -254,12 +255,18 @@ public partial class MainWindow : Window
         finally { _syncing = false; }
     }
 
-    private async Task ApplyRowAsync(SourceVm row)
+    private async Task ApplyRowAsync(SourceVm row, Dictionary<string, float>? restoredRouteGains = null)
     {
         if (!_vm.Sources.Contains(row)) return;
         try
         {
             var config = row.Config();
+            if (restoredRouteGains != null)
+                config.DestinationGains = restoredRouteGains.Where(p => float.IsFinite(p.Value)).ToDictionary(p => p.Key, p => Math.Clamp(p.Value, 0, 2));
+            if (row.Id == _sendMusicId && _sendCableId != null)
+                config.DestinationGains[_sendCableId] = _sharedMusicMuted ? 0 : (float)MusicSendVolume.Value / 100 * _duckMultiplier;
+            if (row.Kind == SourceKind.Microphone && VoiceMicPicker.SelectedItem is MicChoice choice && choice.Row == row && MonitorDevicePicker.SelectedItem is AudioDeviceInfo monitor)
+                config.DestinationGains[monitor.Id] = (float)MonitorVolume.Value / 100;
             var selected = Selected(row);
             var outputs = selected.Select(p => p.Config()).ToList();
             var app = row.App;
@@ -398,10 +405,11 @@ public partial class MainWindow : Window
         catch (Exception ex) { _vm.StatusText = "保存失败 · " + ex.Message; }
     }
 
-    private RoutingPreset BuildPreset() => new RoutingPreset { Version = 5, Mix = ReadMixPreferences(),
+    private RoutingPreset BuildPreset() => new RoutingPreset { Version = 6, Mix = ReadMixPreferences(),
                 Outputs = _vm.Outputs.Where(p => p.Available).Select(p => new PresetOutput(p.Id, p.Id, p.Gain, p.ChannelIndex, p.DelayMs, p.InGroup)).ToList(),
                 Sources = _vm.Sources.Where(s => s.Managed || s.Kind == SourceKind.File).Select(s => new PresetSource(s.Name, s.Kind,
-                    s.App?.ProcessName, s.DeviceId, s.FilePath, s.Gain, s.Muted, false, false, false, Selected(s).Select(p => p.Id).ToList(), s.Loop)).ToList() };
+                    s.App?.ProcessName, s.DeviceId, s.FilePath, s.Gain, s.Muted, false, false, false, Selected(s).Select(p => p.Id).ToList(), s.Loop,
+                    Selected(s).ToDictionary(p => p.Id, p => s.Id == _sendMusicId && p.Id == _sendCableId ? (float)MusicSendVolume.Value / 100 : _router.Engine.GetRouteGain(s.Id, p.Id)))).ToList() };
 
     private async void LoadPreset_Click(object sender, RoutedEventArgs e)
     {
@@ -412,7 +420,7 @@ public partial class MainWindow : Window
 
     private async Task ApplyPresetAsync(RoutingPreset? preset)
     {
-        if (preset == null || preset.Version is < 1 or > 5 || preset.Outputs == null || preset.Sources == null)
+        if (preset == null || preset.Version is < 1 or > 6 || preset.Outputs == null || preset.Sources == null)
             throw new InvalidDataException("无法识别该方案。");
         await ReleaseAllAsync();
         if (_vm.Sources.Any(r => r.Managed)) return;
@@ -451,7 +459,11 @@ public partial class MainWindow : Window
             if (ids.Any(id => !_vm.Outputs.Any(p => p.Id == id && p.Available))) { skipped++; continue; }
             row.Gain = s.Gain; row.Muted = s.Muted; row.Loop = s.Loop;
             SetChecks(row, ids);
-            await ApplyRowAsync(row);
+            await ApplyRowAsync(row, s.RouteGains);
+            if (s.RouteGains != null)
+                foreach (var port in Selected(row))
+                    if (s.RouteGains.TryGetValue(port.Id, out float gain) && float.IsFinite(gain))
+                        _router.Engine.SetRouteGain(row.Id, port.Id, Math.Clamp(gain, 0, 2));
             if (ids.Count > 0 && !row.Managed) warnings.Add(_vm.StatusText);
         }
         RefreshVoiceChoices();

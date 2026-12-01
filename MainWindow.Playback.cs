@@ -30,7 +30,7 @@ public partial class MainWindow
         row.FileProgress = state is { DurationSeconds: > 0 } ? Math.Clamp(state.PositionSeconds / state.DurationSeconds * 100, 0, 100) : 0;
         if (state == null)
         {
-            row.FilePlaybackText = "选择输出设备后开始播放 · " + (row.Loop ? "循环模式" : "单次模式");
+            row.FilePlaybackText = "未连接输出 · " + (row.Loop ? "循环模式" : "单次模式");
             return;
         }
         string label = state.Playing ? (row.Loop ? "循环播放中" : "播放中") : state.Completed ? "已播放完" : "已停止";
