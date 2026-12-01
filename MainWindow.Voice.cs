@@ -42,6 +42,12 @@ public partial class MainWindow
                 sources.FirstOrDefault(s => s.Kind == SourceKind.File || s.App?.ProcessName.ToLowerInvariant() is
                     "cloudmusic" or "qqmusic" or "spotify" or "vlc" or "potplayer64" or "wmplayer");
         }
+        if (GroupSourcePicker.ItemsSource is not List<SourceVm> groupSources || !groupSources.SequenceEqual(sources))
+        {
+            var previous = GroupSourcePicker.SelectedItem as SourceVm;
+            GroupSourcePicker.ItemsSource = sources;
+            GroupSourcePicker.SelectedItem = previous != null && sources.Contains(previous) ? previous : null;
+        }
         var mics = _vm.Sources.Where(s => s.Kind == SourceKind.Microphone).ToList();
         var choices = VoiceMicPicker.ItemsSource as List<MicChoice>;
         if (choices == null || !choices.Skip(1).Select(m => m.Row).SequenceEqual(mics))
@@ -67,6 +73,9 @@ public partial class MainWindow
 
     private async void ConnectGameMic_Click(object sender, RoutedEventArgs e) => await RunActionAsync(async () =>
     {
+        if (!_inputBound && _quickRoutes.Count == 0 && !GameInputBinding.HasRestorePoint &&
+            (!_devices.Any(d => VirtualCableCheck.IsStandard(d, false)) || !_devices.Any(d => VirtualCableCheck.IsStandard(d, true))))
+        { ShowConnectionCheck(); return; }
         if (_inputBound || _quickRoutes.Count > 0 || GameInputBinding.HasRestorePoint)
         {
             await StopGameMixAsync();
@@ -78,13 +87,11 @@ public partial class MainWindow
             throw new InvalidOperationException("选中的应用已暂停，请让它开始播放。");
         if (MonitorDevicePicker.SelectedItem is not AudioDeviceInfo monitor)
             throw new InvalidOperationException("请选择耳机或音响作为本地播放设备。");
-        var cable = _devices.FirstOrDefault(d => !d.IsInput && d.Name.Contains("CABLE Input", StringComparison.OrdinalIgnoreCase)
-            && d.Name.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase));
-        var input = _devices.FirstOrDefault(d => d.IsInput && d.Name.Contains("CABLE Output", StringComparison.OrdinalIgnoreCase)
-            && d.Name.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase));
-        if (cable == null || input == null) throw new InvalidOperationException("未找到配对的 CABLE Input 和 CABLE Output，请检查 VB-CABLE。");
+        var cable = _devices.FirstOrDefault(d => VirtualCableCheck.IsStandard(d, false));
+        var input = _devices.FirstOrDefault(d => VirtualCableCheck.IsStandard(d, true));
+        if (cable == null || input == null) throw new InvalidOperationException("标准 VB-CABLE 播放/录音端口尚未全部可用，请在「设备与诊断」检查状态，已安装时无需重复下载。");
         var mic = (VoiceMicPicker.SelectedItem as MicChoice)?.Row;
-        if (source.App?.ProcessName.Contains("DeltaForce", StringComparison.OrdinalIgnoreCase) == true)
+        if (source.App != null && GameMicrophoneCheck.IsDeltaForce(source.App.ProcessName))
             throw new InvalidOperationException("请选择音乐播放器作为分享来源。三角洲包含队友语音，应输出到耳机。");
         using (var enumerator = new NAudio.CoreAudioApi.MMDeviceEnumerator())
         {
@@ -138,6 +145,7 @@ public partial class MainWindow
         var before = Selected(row).Select(p => p.Id).ToHashSet();
         var after = targets.ToHashSet();
         _quickRoutes.Add(new(row, row.Managed, before, after));
+        row.QuickBound = true;
         SetChecks(row, after);
         await ApplyRowAsync(row);
         if (!row.Managed || !Selected(row).Select(p => p.Id).ToHashSet().SetEquals(after))
@@ -174,6 +182,7 @@ public partial class MainWindow
                     await ApplyRowAsync(change.Row);
                 }
             }
+            change.Row.QuickBound = false;
             _quickRoutes.Remove(change);
         }
         UpdateVoiceButtons();
@@ -195,17 +204,40 @@ public partial class MainWindow
 
     private void UpdateVoiceButtons()
     {
+        StopAllButton.IsEnabled = !_vm.IsBusy && (_vm.Sources.Any(s => s.Managed) || _inputBound || GameInputBinding.HasRestorePoint);
         bool sharing = _inputBound || _quickRoutes.Count != 0;
         ConnectGameButton.Content = sharing ? "断开游戏麦" : GameInputBinding.HasRestorePoint ? "恢复系统话筒" : "连接游戏麦";
-        ConnectionBadge.Text = sharing ? "正在分享 · 人声与音乐独立混音" : "尚未连接";
-        ShareMusicMuteButton.IsEnabled = _inputBound && _sendMusicId != null;
+        bool readyCable = _devices.Any(d => VirtualCableCheck.IsStandard(d, false)) && _devices.Any(d => VirtualCableCheck.IsStandard(d, true));
+        var source = ShareSourcePicker.SelectedItem as SourceVm;
+        bool needsRestore = GameInputBinding.HasRestorePoint;
+        ConnectionTitle.Text = _sendMicId != null ? "音乐 + 人声  →  游戏麦克风" : sharing ? "音乐  →  游戏麦克风" : "选择来源，准备分享";
+        bool musicPresent = _sendMusicId != null && _vm.Sources.Any(s => s.Id == _sendMusicId);
+        ConnectionBadge.Text = sharing ? (!musicPresent ? (_sendMicId != null ? "音乐来源已退出 · 人声继续发送" : "音乐来源已退出，可断开后选择其他来源") :
+            _sharedMusicMuted ? (_sendMicId != null ? "分享音乐已静音 · 人声继续发送" : "分享音乐已静音 · 当前未发送人声") :
+            _sendMicId != null ? "音乐与人声正在发送 · 本地收听独立控制" : "仅发送音乐 · 当前未发送人声") :
+            needsRestore ? "检测到上次的录音设置，可以先恢复。" : !readyCable ? "虚拟声卡尚未就绪，点击右侧按钮检查。" :
+            source == null ? "先选择正在播放的应用，或添加一个音频文件。" : MonitorDevicePicker.SelectedItem == null ? "请选择自己的耳机或音响。" :
+            source.App?.IsActive == false ? "该应用已暂停，开始播放后即可连接。" : "已准备好，连接后在游戏里选择 CABLE Output。";
+        if (!sharing && !needsRestore && !readyCable) ConnectGameButton.Content = "检查虚拟声卡";
+        ConnectGameButton.IsEnabled = sharing || needsRestore || !readyCable || (source != null && MonitorDevicePicker.SelectedItem != null && source.App?.IsActive != false);
+        ConnectGameButton.Style = (Style)FindResource(sharing ? "ActiveButton" : "PrimaryButton");
+        ShareMusicMuteButton.IsEnabled = _inputBound && musicPresent;
         ShareMusicMuteButton.Content = _sharedMusicMuted ? "恢复分享音乐" : "静音分享音乐";
+        ShareMusicMuteButton.Style = (Style)FindResource(_sharedMusicMuted ? "ActiveButton" : typeof(Button));
+        MusicSendState.Text = _inputBound && !musicPresent ? "来源已退出 · 断开后可重新选择" : _sharedMusicMuted ? "已静音 · 对方暂时听不到音乐" : _inputBound ? "音乐发送通路已连接 · Ctrl+Alt+M 静音" : "只影响对方听到的音乐";
         ShareSourcePicker.IsEnabled = !sharing;
+        ShareSourcePicker.ToolTip = sharing ? "分享中需先断开游戏麦，再更换来源。输出设备页可独立选择其他来源。" : "选择要分享的应用或文件";
         var mic = (VoiceMicPicker.SelectedItem as MicChoice)?.Row;
+        VoiceMixState.Text = mic == null ? "仅分享音乐" : "人声独立混入";
+        VoiceMixHint.Text = mic == null ? "选择实体麦后，可同时发送说话声" : "调低音乐不会压低你的声音";
         var monitor = MonitorDevicePicker.SelectedItem as AudioDeviceInfo;
         bool audible = mic != null && Selected(mic).Any(p => p.Id == monitor?.Id);
         VoiceMicPicker.IsEnabled = !sharing && !audible;
         MonitorDevicePicker.IsEnabled = !sharing && !audible;
+        MonitorButton.Style = (Style)FindResource(audible ? "ActiveButton" : typeof(Button));
+        MonitorState.Text = audible ? "耳返已开启 · 仅你能听到" : "耳返已关闭 · 不影响游戏麦";
+        VoiceMicPicker.ToolTip = sharing || audible ? "先断开游戏麦并关闭耳返，再更换麦克风。" : "选择实体麦，或仅发送应用声音";
+        MonitorDevicePicker.ToolTip = sharing || audible ? "先断开游戏麦并关闭耳返，再更换本地收听设备。" : "用来听音乐、队友语音和耳返";
         MonitorButton.Content = audible ? "关闭耳返" : "开启耳返";
         MonitorButton.IsEnabled = mic != null && monitor != null;
     }

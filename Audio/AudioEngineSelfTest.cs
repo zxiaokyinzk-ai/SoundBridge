@@ -8,6 +8,16 @@ public static class AudioEngineSelfTest
     public static IReadOnlyList<string> Run()
     {
         List<string> results = [];
+        var cableOut = new Windows.AudioDeviceInfo("out", "CABLE Input (VB-Audio Virtual Cable)", false, false);
+        var cableIn = new Windows.AudioDeviceInfo("in", "CABLE Output (VB-Audio Virtual Cable)", true, false);
+        Assert(Windows.VirtualCableCheck.Analyze([cableOut, cableIn]).Ready, "Active VB-CABLE pair not recognized.");
+        var disabledCable = Windows.VirtualCableCheck.Analyze([cableOut, cableIn with { State = NAudio.CoreAudioApi.DeviceState.Disabled }]);
+        Assert(!disabledCable.Ready && disabledCable.HasEndpoints, "Disabled device was confused with not installed.");
+        Assert(!Windows.VirtualCableCheck.Analyze([cableOut]).Ready, "Incomplete pair reported ready.");
+        Assert(!Windows.VirtualCableCheck.Analyze([new("other", "VoiceMeeter Input", false, false)]).HasEndpoints,
+            "Other virtual devices must not imply a standard VB-CABLE pair.");
+        Assert(!Windows.VirtualCableCheck.Analyze([]).Ready, "No endpoints reported ready.");
+        results.Add("PASS VB-CABLE ready, disabled, incomplete, absent and unrelated virtual-device states");
         var calibrationMixer = new RoutingMixer();
         var calibrationBranch = calibrationMixer.Add("calibration", new());
         var processor = new SpeakerProcessor(calibrationMixer);

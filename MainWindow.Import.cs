@@ -12,6 +12,7 @@ public partial class MainWindow
 
     private async Task ImportAudioAsync(IEnumerable<string> paths)
     {
+        bool targetGroup = NavSpeakers.IsChecked == true;
         await RunActionAsync(async () =>
         {
             var result = await Task.Run(() => CollectAudioFiles(paths));
@@ -25,7 +26,11 @@ public partial class MainWindow
                 AddRow(row); first ??= row; added++;
             }
             RefreshVoiceChoices();
-            if (first != null && !_inputBound) ShareSourcePicker.SelectedItem = first;
+            if (first != null)
+            {
+                if (targetGroup) GroupSourcePicker.SelectedItem = first;
+                else if (!_inputBound) ShareSourcePicker.SelectedItem = first;
+            }
             _vm.StatusText = $"已导入 {added} 个音频文件 · 重复或不支持的文件已跳过" + (result.Skipped > 0 ? $" · {result.Skipped} 个路径无法读取" : "");
         });
     }
@@ -60,7 +65,8 @@ public partial class MainWindow
     }
     private void AudioDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        e.Effects = DragDropEffects.Copy;
         e.Handled = true;
     }
     private async void AudioDrop(object sender, DragEventArgs e)

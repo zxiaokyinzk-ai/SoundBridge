@@ -23,12 +23,14 @@ public sealed class OutputPort(string id, string label, string deviceName, bool 
     private bool _inGroup;
     public bool InGroup { get => _inGroup; set => Set(ref _inGroup, value); }
     public int ChannelIndex { get => _channelIndex; set => Set(ref _channelIndex, Math.Clamp(value, 0, 3)); }
-    public int DelayMs { get => _delayMs; set => Set(ref _delayMs, Math.Clamp(value, 0, 500)); }
+    public int DelayMs { get => _delayMs; set { if (value is < 0 or > 500) throw new ArgumentOutOfRangeException(nameof(value), "请输入 0–500 毫秒"); Set(ref _delayMs, value); } }
     public static string[] ChannelNames { get; } = ["立体声", "左声道", "右声道", "合并单声道"];
     public bool IsPhysical => Available && !IsGame;
     public string Id { get; } = id;
     public string Label { get; } = label;
     public string DeviceName { get; } = deviceName;
+    public string ShortName => IsGame ? (DeviceName.Contains("16ch", StringComparison.OrdinalIgnoreCase) ? "游戏麦 · 16 声道" : "游戏麦 · 标准") :
+        DeviceName.Contains('(') && DeviceName.EndsWith(')') ? DeviceName[(DeviceName.IndexOf('(') + 1)..^1] : DeviceName;
     public bool Available { get; } = available;
     public bool IsGame { get; } = isGame;
     private double _gain = 100;
@@ -50,13 +52,17 @@ public sealed class SourceVm : Bindable
     public required string Name { get; init; }
     public SourceKind Kind { get; init; }
     public bool IsFile => Kind == SourceKind.File;
-    public string SourceGlyph => Kind == SourceKind.Microphone ? "\uE720" : Kind == SourceKind.File ? "\uE8D6" : "\uE714";
+    public bool CanChooseForSharing => Kind != SourceKind.Microphone;
+    public string SourceGlyph => Kind == SourceKind.Microphone ? "\uE720" : Kind == SourceKind.File ? "\uE8D6" : "\uE737";
     public string? FilePath { get; init; }
     public string? DeviceId { get; init; }
     public AudioApplicationInfo? App { get; set; }
     public DateTime LastActive { get; set; }
     public DateTime LastAudio { get; set; }
-    public bool Managed { get; set; }
+    private bool _managed, _quickBound;
+    public bool Managed { get => _managed; set { if (Set(ref _managed, value)) Notify(nameof(CanRelease)); } }
+    public bool QuickBound { get => _quickBound; set { if (Set(ref _quickBound, value)) Notify(nameof(CanRelease)); } }
+    public bool CanRelease => Managed && !QuickBound;
     public string? NativeNotice { get; set; }
     public ObservableCollection<RouteCell> Ports { get; } = [];
     private string _status = "";
@@ -73,12 +79,18 @@ public sealed class SourceVm : Bindable
 
 public sealed class MainViewModel : Bindable
 {
+    private bool _busy, _canUndoRemove;
+    public bool IsBusy { get => _busy; set { if (Set(ref _busy, value)) Notify(nameof(IsIdle)); } }
+    public bool IsIdle => !IsBusy;
+    public bool CanUndoRemove { get => _canUndoRemove; set => Set(ref _canUndoRemove, value); }
     public ObservableCollection<SourceVm> Sources { get; } = [];
     public ObservableCollection<OutputPort> Outputs { get; } = [];
     private string _status = "正在查找播放设备和应用…";
     public string StatusText { get => _status; set => Set(ref _status, value); }
     private string _detection = "";
     public string Detection { get => _detection; set => Set(ref _detection, value); }
+    private string _cableAction = "检查设备";
+    public string CableActionText { get => _cableAction; set => Set(ref _cableAction, value); }
     private string _cable = "";
     public string CableStatusText { get => _cable; set => Set(ref _cable, value); }
 }

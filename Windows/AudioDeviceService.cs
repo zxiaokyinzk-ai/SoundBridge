@@ -7,6 +7,7 @@ namespace AudioRouter.Windows;
 
 public sealed record AudioDeviceInfo(string Id, string Name, bool IsInput, bool IsDefault)
 {
+    public DeviceState State { get; init; } = DeviceState.Active;
     public bool IsVirtualCable => Name.Contains("CABLE", StringComparison.OrdinalIgnoreCase)
         || Name.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase)
         || Name.Contains("VoiceMeeter", StringComparison.OrdinalIgnoreCase);
@@ -34,7 +35,10 @@ public sealed record AudioApplicationInfo(int ProcessId, string Name)
 public static class AudioDeviceService
 {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Pid, string Device), long> LastSignal = new();
-    public static List<AudioDeviceInfo> GetDevices()
+    public static List<AudioDeviceInfo> GetDevices() => ReadDevices(DeviceState.Active);
+    public static List<AudioDeviceInfo> GetAllDevices() => ReadDevices(DeviceState.All);
+
+    private static List<AudioDeviceInfo> ReadDevices(DeviceState states)
     {
         using var enumerator = new MMDeviceEnumerator();
         var result = new List<AudioDeviceInfo>();
@@ -45,13 +49,13 @@ public static class AudioDeviceService
             {
                 using (defaultDevice) defaultId = defaultDevice!.ID;
             }
-            using var endpoints = enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active);
+            using var endpoints = enumerator.EnumerateAudioEndPoints(flow, states);
             for (var i = 0; i < endpoints.Count; i++)
             {
                 try
                 {
                     using var device = endpoints[i];
-                    result.Add(new(device.ID, device.FriendlyName, flow == DataFlow.Capture, device.ID == defaultId));
+                    result.Add(new(device.ID, device.FriendlyName, flow == DataFlow.Capture, device.ID == defaultId) { State = device.State });
                 }
                 catch (COMException) { /* An endpoint can disappear during a refresh. */ }
             }

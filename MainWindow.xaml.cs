@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _vm;
+        _layoutReady = true;
         SourceInitialized += (_, _) => InitializeShortcuts();
         Closed += (_, _) => DisposeShortcuts();
         Loaded += async (_, _) =>
@@ -53,10 +54,16 @@ public partial class MainWindow : Window
             if (refreshDevices) await RefreshDevicesAsync();
             var apps = await Task.Run(AudioDeviceService.GetApplications);
             await UpdateAppsAsync(apps);
+            if (_inputBound && _sendMicId != null && !_vm.Sources.Any(s => s.Id == _sendMicId))
+            {
+                await StopGameMixAsync();
+                _vm.StatusText = "实体麦克风已断开，已停止快捷分享。重新连接设备后再继续。";
+            }
             if (_inputBound && _sendMusicId != null && !_vm.Sources.Any(s => s.Id == _sendMusicId))
-                _vm.StatusText = "音乐应用已关闭，人声继续送到游戏麦。";
+                _vm.StatusText = _sendMicId != null ? "音乐应用已关闭，人声继续送到游戏麦。" : "音乐应用已关闭，可断开游戏麦后选择其他来源。";
             RefreshVoiceChoices();
             UpdateVoiceButtons();
+            UpdateGroupAction();
             CheckOtherCableSources(apps);
             if (NavSettings.IsChecked == true && GameMicPanel.IsExpanded)
             {
@@ -70,8 +77,22 @@ public partial class MainWindow : Window
         finally { _operations.Release(); }
     }
 
+    private bool _cableHasEndpoints;
     private async Task RefreshDevicesAsync()
     {
+        try
+        {
+            var cableCheck = VirtualCableCheck.Analyze(await Task.Run(AudioDeviceService.GetAllDevices));
+            _vm.CableStatusText = cableCheck.Summary;
+            _cableHasEndpoints = cableCheck.HasEndpoints;
+            _vm.CableActionText = cableCheck.HasEndpoints ? "检查设备" : "安装说明 ↗";
+        }
+        catch (Exception ex)
+        {
+            _cableHasEndpoints = true;
+            _vm.CableActionText = "检查设备";
+            _vm.CableStatusText = "暂时无法读取虚拟声卡状态，不能据此判断未安装。" + ex.Message;
+        }
         var devices = await Task.Run(AudioDeviceService.GetDevices);
         if (_devices.Count > 0 && devices.SequenceEqual(_devices)) return;
         _devices = devices;
@@ -89,9 +110,6 @@ public partial class MainWindow : Window
             _vm.Outputs.Add(port);
         }
         if (!_vm.Outputs.Any(p => p.IsGame)) _vm.Outputs.Add(new("missing-game", "游戏麦克风", "需要虚拟声卡", false, true));
-        _vm.CableStatusText = _vm.Outputs.Any(p => p.IsGame && p.Available)
-            ? "将音乐应用和麦克风勾到同一个游戏麦克风列，在游戏里选择配对的录音设备（VB-CABLE 为 CABLE Output）。"
-            : "游戏麦克风需要虚拟声卡。安装 VB-CABLE 后，此处会出现 CABLE Input。游戏的麦克风选择 CABLE Output。";
         foreach (var row in _vm.Sources.ToArray())
         {
             if (row.Kind == SourceKind.Microphone && !devices.Any(d => d.Id == row.DeviceId))
@@ -117,6 +135,7 @@ public partial class MainWindow : Window
 
     private void SubscribeOutput(OutputPort port) => port.PropertyChanged += (_, e) =>
     {
+        if (e.PropertyName == nameof(OutputPort.InGroup)) UpdateGroupAction();
         if (e.PropertyName is nameof(OutputPort.ChannelIndex) or nameof(OutputPort.DelayMs))
         {
             _router.Engine.SetSpeakerProcessing(port.Id, (SpeakerChannel)port.ChannelIndex, port.DelayMs);
@@ -319,14 +338,14 @@ public partial class MainWindow : Window
     private async Task RunActionAsync(Func<Task> action)
     {
         await _operations.WaitAsync();
-        try { IsEnabled = false; await action(); }
+        try { _vm.IsBusy = true; StopAllButton.IsEnabled = false; await action(); }
         catch (Exception ex) { _vm.StatusText = ex.Message; }
-        finally { IsEnabled = true; _operations.Release(); }
+        finally { _vm.IsBusy = false; _operations.Release(); UpdateVoiceButtons(); UpdateGroupAction(); }
     }
 
     private async void ConnectSpeakerGroup_Click(object sender, RoutedEventArgs e) => await RunActionAsync(async () =>
     {
-        if (ShareSourcePicker.SelectedItem is not SourceVm source)
+        if (GroupSourcePicker.SelectedItem is not SourceVm source)
             throw new InvalidOperationException("请先选择应用或音频文件。");
         var group = _vm.Outputs.Where(p => p.IsPhysical && p.InGroup).ToList();
         if (group.Count == 0) throw new InvalidOperationException("请先勾选分组中的音响。");
@@ -348,7 +367,16 @@ public partial class MainWindow : Window
     private async void RemoveFile_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: SourceVm { Kind: SourceKind.File } row })
-            await RunActionAsync(async () => { await ReleaseRowAsync(row); _vm.Sources.Remove(row); });
+        {
+            if (row.QuickBound) { _vm.StatusText = "这个文件正在分享，请先断开游戏麦再移除。"; return; }
+            await RunActionAsync(async () => {
+                await ReleaseRowAsync(row);
+                if (row.Managed) return;
+                _vm.Sources.Remove(row); _removedFile = row; _vm.CanUndoRemove = true;
+                RefreshVoiceChoices();
+                _vm.StatusText = "已从列表移除「" + row.Name + "」，磁盘上的文件保留，可点击撤销。";
+            });
+        }
     }
 
     private void SavePreset_Click(object sender, RoutedEventArgs e)
@@ -386,7 +414,7 @@ public partial class MainWindow : Window
                 {
                     port.Gain = Math.Clamp(output.Gain, 0, 100);
                     port.ChannelIndex = port.IsPhysical ? output.ChannelIndex : 0;
-                    port.DelayMs = port.IsPhysical ? output.DelayMs : 0;
+                    port.DelayMs = port.IsPhysical ? Math.Clamp(output.DelayMs, 0, 500) : 0;
                     port.InGroup = port.IsPhysical && output.InGroup;
                 }
             }
@@ -422,6 +450,11 @@ public partial class MainWindow : Window
     private void OpenSoundSettings_Click(object sender, RoutedEventArgs e) => Open("ms-settings:apps-volume");
     private void OpenRecordingSettings_Click(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo("control.exe", "mmsys.cpl,,1") { UseShellExecute = true });
+    private void CableAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cableHasEndpoints) OpenRecordingSettings_Click(sender, e);
+        else OpenCableSite_Click(sender, e);
+    }
     private void OpenCableSite_Click(object sender, RoutedEventArgs e) => Open("https://vb-audio.com/Cable/");
     private void ShowHelp_Click(object sender, RoutedEventArgs e) => MessageBox.Show(this,
         "正在播放的应用会自动出现，初始勾选表示 Windows 当前的播放设备。\n\n在「声音路由」的应用卡片中勾选多个设备即可同时播放。取消最后一个输出口会使该应用静音，点击「恢复系统播放」可恢复原设置。\n\n要给队友听，把音乐和实体麦克风都连接到同一个游戏麦克风。使用 VB-CABLE 时，Hushen工具箱输出到 CABLE Input，游戏麦克风选择 CABLE Output。游戏音效只选自己的耳机或音响。\n\n转发音量控制Hushen工具箱生成的副本，应用原声音量在原软件中调节。浏览器按照应用显示，多个标签页可能一起被捕获。", "Hushen工具箱 · 使用指南");

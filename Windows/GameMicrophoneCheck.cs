@@ -9,7 +9,7 @@ internal sealed record RecordingSession(int ProcessId, string Application, strin
 internal sealed record GameMicrophoneCheck(string DefaultInput, string CommunicationsInput,
     bool DeltaForceRunning, IReadOnlyList<RecordingSession> ActiveSessions)
 {
-    private static bool IsDeltaForce(string name) =>
+    internal static bool IsDeltaForce(string name) =>
         name.Equals("DeltaForceClient-Win64-Shipping", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("BHDClient-Win64-Shipping", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("DeltaForceClient", StringComparison.OrdinalIgnoreCase);

@@ -51,9 +51,11 @@ public partial class MainWindow
     private bool _sharedMusicMuted;
     internal void ToggleSharedMusic()
     {
-        if (_closing || !IsEnabled) return;
+        if (_closing || _vm.IsBusy) return;
         if (!_inputBound || _sendMusicId == null || _sendCableId == null)
         { _vm.StatusText = "请先连接游戏麦，再切换分享音乐静音。"; return; }
+        if (!_vm.Sources.Any(s => s.Id == _sendMusicId))
+        { _vm.StatusText = "音乐来源已退出，可断开游戏麦后重新选择来源。"; return; }
         _sharedMusicMuted = !_sharedMusicMuted;
         _router.Engine.SetRouteGain(_sendMusicId, _sendCableId, _sharedMusicMuted ? 0 : (float)MusicSendVolume.Value / 100);
         UpdateVoiceButtons();
